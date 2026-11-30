@@ -125,6 +125,8 @@ static const enum libinput_config_tap_button_map button_map = LIBINPUT_CONFIG_TA
 
 /* commands */
 static const char *termcmd[] = { "foot", NULL };
+/* A new window of the focused app; dwl adds its app id (~/.local/bin/new-window). */
+static const char *newwindowcmd[] = { "new-window", NULL };
 static const char *menucmd[] = { "wmenu-run", "-i", NULL };
 
 static const Key keys[] = {
@@ -135,6 +137,7 @@ static const Key keys[] = {
 	/* Apps and menus */
 	{ MODKEY,                      XKB_KEY_space,       spawn,            {.v = menucmd} },
 	{ MODKEY,                      XKB_KEY_Return,      spawn,            {.v = termcmd} },
+	{ MODKEY|WLR_MODIFIER_CTRL,    XKB_KEY_n,           spawnfocused,     {.v = newwindowcmd} },
 	{ MODKEY,                      XKB_KEY_b,           spawn,            SHCMD("gtk-launch librewolf") },
 	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_b,           spawn,            SHCMD("helium-browser") },
 	{ MODKEY,                      XKB_KEY_e,           spawn,            SHCMD("pcmanfm") },

@@ -112,6 +112,8 @@ In the terminal, Zsh suggests the rest of a command from your history in grey
 (Tab or the right arrow accepts it; with no suggestion, Tab completes as usual) and colors commands as you type, unknown ones
 red; `z part-of-a-folder-name` jumps to a folder you have visited (zoxide).
 Super+N dismisses notifications and Super+Shift+N brings back the last one.
+Super+Ctrl+N opens a new window of the focused app: another terminal, browser
+window or file manager (`new-window`).
 
 ### Pick a colour, calculate, look up a key
 

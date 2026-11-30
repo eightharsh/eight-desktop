@@ -2,6 +2,7 @@
 // editor, file tree, git, diagnostics and terminal. Zed rewrites this file
 // when settings change in its UI; the installer then reports a conflict.
 {
+  "vim_mode": true,
   "theme": { "mode": "dark", "light": "Eight", "dark": "Eight" },
 
   // IBM Plex at 11 pt (15 px), with foot's row height (23 px).

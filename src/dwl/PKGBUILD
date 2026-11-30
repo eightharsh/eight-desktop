@@ -1,6 +1,6 @@
 pkgname=eight-dwl
 pkgver=0.9
-pkgrel=27
+pkgrel=28
 pkgdesc="dwl with Eight's changes (src/dwl/patches)"
 arch=('x86_64')
 url='https://codeberg.org/dwl/dwl'

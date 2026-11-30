@@ -356,6 +356,7 @@ static void setpsel(struct wl_listener *listener, void *data);
 static void setsel(struct wl_listener *listener, void *data);
 static void setup(void);
 static void spawn(const Arg *arg);
+static void spawnfocused(const Arg *arg);
 static void startdrag(struct wl_listener *listener, void *data);
 static void tag(const Arg *arg);
 static void tagmon(const Arg *arg);
@@ -2971,6 +2972,22 @@ spawn(const Arg *arg)
 		setsid();
 		execvp(((char **)arg->v)[0], (char **)arg->v);
 		die("dwl: execvp %s failed:", ((char **)arg->v)[0]);
+	}
+}
+
+/* Runs the command in arg->v with the focused window's app id as its one
+ * argument (empty when nothing is focused): a new window of the same app. */
+void
+spawnfocused(const Arg *arg)
+{
+	Client *c = selmon ? focustop(selmon) : NULL;
+	const char *appid = c ? client_get_appid(c) : "";
+
+	if (fork() == 0) {
+		dup2(STDERR_FILENO, STDOUT_FILENO);
+		setsid();
+		execlp(((char **)arg->v)[0], ((char **)arg->v)[0], appid, (char *)NULL);
+		die("dwl: execlp %s failed:", ((char **)arg->v)[0]);
 	}
 }
 

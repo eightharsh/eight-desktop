@@ -5,6 +5,8 @@ zsh-autosuggestions
 zsh-syntax-highlighting
 # z: jump to a folder by part of its name (.zshrc)
 zoxide
+# Terminal sessions, windows and panes (home/.config/tmux/tmux.conf)
+tmux
 
 # Official Arch package (0.12, which home/.config/nvim/init.lua uses).
 neovim

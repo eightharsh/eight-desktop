@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# A new window of the focused app (Super+Ctrl+N): dwl passes the focused
+# window's app id, empty when nothing is focused (then a terminal opens).
+# Apps whose plain launch would reuse the open window are given their own
+# option; others start from the desktop file the app id names.
+set -u
+
+appid=${1:-}
+notify() { notify-send -a new-window -t 3000 "$@" 2>/dev/null || true; }
+
+case ${appid,,} in
+    '' | foot | footclient) exec foot ;;
+    librewolf) exec librewolf --new-window ;;
+    firefox) exec firefox --new-window ;;
+    helium | helium-browser) exec helium-browser --new-window ;;
+esac
+
+# The desktop file named after the app id, or one that says it makes windows
+# with this id (StartupWMClass), in the usual XDG order.
+IFS=: read -ra dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+for dir in "${dirs[@]}"; do
+    if [[ -f $dir/applications/$appid.desktop ]]; then exec gtk-launch "$appid"; fi
+done
+for dir in "${dirs[@]}"; do
+    file=$(grep -lixF -- "StartupWMClass=$appid" "$dir"/applications/*.desktop 2>/dev/null | head -n 1)
+    if [[ -n $file ]]; then
+        file=${file##*/}
+        exec gtk-launch "${file%.desktop}"
+    fi
+done
+if command -v -- "$appid" >/dev/null 2>&1; then exec "$appid"; fi
+notify 'No new window' "Eight does not know how to open another $appid window."
+exit 1
