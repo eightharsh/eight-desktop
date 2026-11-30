@@ -1,48 +1,109 @@
-# Eight git settings, mirroring the Mac's effective configuration.
-# Included from ~/.config/git/config; personal changes go there.
+# Eight git settings. Included from ~/.config/git/config; personal changes
+# go there, and override these.
 [user]
 	name = eightharsh
 	email = eightharsh@proton.me
+
 [core]
 	editor = nvim
+	# LF in the repository; a CRLF file from elsewhere is converted on commit.
 	autocrlf = input
-	pager = less -FX
-[color]
-	ui = auto
+	pager = less -FRX
+
 [init]
 	defaultBranch = main
-[push]
-	default = simple
+
+[color]
+	ui = auto
+[column]
+	ui = auto
+
+[status]
+	branch = true
+	showStash = true
+[branch]
+	# Most recently worked-on branches first.
+	sort = -committerdate
+[tag]
+	# v1.10 after v1.9, not after v1.1.
+	sort = version:refname
+
+[commit]
+	# The diff below the message while writing it.
+	verbose = true
+
+[diff]
+	# Clearer diffs: better matching, moved lines marked, renames followed;
+	# i/w/c (index, worktree, commit) instead of a/b.
+	algorithm = histogram
+	colorMoved = plain
+	mnemonicPrefix = true
+	renames = true
+	tool = nvimdiff
+[merge]
+	# Conflicts show the common original too, not only both sides.
+	conflictStyle = zdiff3
+	tool = nvimdiff
+[mergetool]
+	keepBackup = false
+[rerere]
+	# Remember how a conflict was resolved and reuse it.
+	enabled = true
+	autoUpdate = true
+
+[fetch]
+	# Branches and tags deleted on the remote go here too.
+	prune = true
+	pruneTags = true
 [pull]
 	rebase = true
-[branch]
-	autosetupmerge = true
-	autosetuprebase = always
-[fetch]
-	prune = true
-[rerere]
-	enabled = true
+[rebase]
+	# fixup! commits fold in, local changes are set aside and back, and
+	# stacked branches move along.
+	autoSquash = true
+	autoStash = true
+	updateRefs = true
+[push]
+	default = simple
+	# A new branch's first push sets its upstream; annotated tags go along.
+	autoSetupRemote = true
+	followTags = true
+
+[transfer]
+	# Check every object received for corruption or tampering.
+	fsckObjects = true
+
+[help]
+	# A mistyped command offers the likely one.
+	autocorrect = prompt
+
 [credential]
-	# Passwords and tokens live in gnome-keyring (the macOS keychain's role).
+	# Passwords and tokens live in gnome-keyring.
 	helper = /usr/lib/git-core/git-credential-libsecret
+
 [alias]
 	st = status
 	s = status -sb
 	co = checkout
+	sw = switch
 	br = branch
 	branches = branch -a
 	cm = commit -m
 	amend = commit --amend --no-edit
-	uncommit = reset --soft HEAD~1
 	fixup = commit --fixup
+	uncommit = reset --soft HEAD~1
+	unstage = restore --staged
 	squash = rebase -i HEAD~
 	a = add .
 	aa = add -A
 	df = diff
 	ds = diff --staged
 	l = log --oneline
-	last = log -1 HEAD
+	last = log -1 HEAD --stat
 	lg = log --graph --abbrev-commit --decorate --format=format:'%C(bold blue)%h%C(reset) - %C(bold cyan)%an%C(reset) %C(dim white)(%ar)%C(reset)%n%C(white)%s%C(reset)' --all
 	lg2 = log --oneline --graph --decorate --all
 	graph = log --graph --decorate --pretty=oneline --abbrev-commit --all
+	who = shortlog -sn --no-merges
+	# Throws away the last commit and every uncommitted change (git reflog
+	# still has the commit); uncommit keeps the changes.
 	undo = reset --hard HEAD~1
