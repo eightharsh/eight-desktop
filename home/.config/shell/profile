@@ -1,0 +1,37 @@
+#!/bin/sh
+# Shared Eight shell environment. Source this file from Bash or Zsh.
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+
+case ":${PATH:-}:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) PATH="$HOME/.local/bin${PATH:+:$PATH}" ;;
+esac
+export PATH
+
+# New files are private to this user (the hardening guide's umask 77).
+# Root keeps its own umask.
+umask 077
+
+export EDITOR="${EDITOR:-nvim}"
+export VISUAL="${VISUAL:-$EDITOR}"
+export BROWSER="${BROWSER:-librewolf}"
+
+# File listings color only meaningful types, using the terminal's ANSI palette:
+# directories secondary grey, links cyan, executables green, devices and pipes yellow,
+# broken links red. Regular files keep the text color; no per-extension colors.
+export LS_COLORS='rs=0:di=37:ln=36:mh=0:pi=33:so=33:do=33:bd=33:cd=33:or=31:mi=31:su=31:sg=31:ca=0:tw=37:ow=37:st=37:ex=32'
+
+# Matches /etc/security/pam_env.conf for shells started outside a login.
+export GNUPGHOME="${GNUPGHOME:-$XDG_DATA_HOME/gnupg}"
+export GOPATH="${GOPATH:-$XDG_DATA_HOME/go}"
+export GOMODCACHE="${GOMODCACHE:-$XDG_CACHE_HOME/go/mod}"
+if [ -z "${PASSWORD_STORE_DIR:-}" ]; then
+    if [ -d "$HOME/.password-store" ]; then
+        export PASSWORD_STORE_DIR="$HOME/.password-store"
+    else
+        export PASSWORD_STORE_DIR="$XDG_DATA_HOME/pass"
+    fi
+fi

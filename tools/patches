@@ -1,0 +1,325 @@
+#!/usr/bin/env bash
+# Keep each program's code (src/<name>) and its record of changes
+# (src/<name>/patches) in step. The code is the original release named in
+# patches/UPSTREAM with every patch there already made; building needs only
+# the code. This tool downloads the original when it needs to compare (kept
+# in ~/.cache/eight/upstream).
+#
+#   tools/patches check [NAME...]        does the code match original + patches?
+#   tools/patches save NAME TITLE        record your edits as the next patch
+#   tools/patches theme                  write theme/theme.toml into the code
+#   tools/patches outdated               newer upstream releases
+#   tools/patches upgrade NAME VERSION   move NAME to another upstream release
+#   tools/patches upgrade NAME VERSION --continue
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/eight
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+# git apply and git diff below run in folders under $work, never in a repository.
+export GIT_CEILING_DIRECTORIES=$work
+
+die() { printf '%s\n' "$*" >&2; exit 1; }
+checksum() {
+    if command -v sha256sum >/dev/null; then sha256sum -- "$1"; else shasum -a 256 -- "$1"; fi | cut -d ' ' -f 1
+}
+git_() { git -c core.autocrlf=false -c core.quotepath=off -c diff.noprefix=false -c diff.mnemonicPrefix=false "$@"; }
+
+# Programs with an original to compare with (voidlock and papirus-grey have none).
+programs() {
+    local file
+    for file in "$repo"/src/*/patches/UPSTREAM; do
+        [[ -f $file ]] || continue
+        file=${file%/patches/UPSTREAM}
+        printf '%s\n' "${file##*/}"
+    done
+}
+
+# read_upstream NAME: sets version, track, git, tag, archive and sha256.
+read_upstream() {
+    local file=$repo/src/$1/patches/UPSTREAM key value
+    [[ -f $file ]] || die "src/$1 has no patches/UPSTREAM: there is no original to compare with."
+    version='' track='' git='' tag='' archive='' sha256=''
+    while IFS='=' read -r key value; do
+        case $key in version|track|git|tag|archive|sha256) printf -v "$key" '%s' "$value" ;; esac
+    done <"$file"
+    [[ -n $version && -n $archive ]] || die "src/$1/patches/UPSTREAM needs version= and archive=."
+}
+
+# original NAME VERSION [SHA256]: the unpacked original release; prints its folder.
+original() {
+    local name=$1 release=$2 want=${3:-} file url dest entries
+    file=$cache/upstream/$name-$release.tar.gz
+    url=${archive//\{version\}/$release}
+    if [[ ! -s $file ]]; then
+        mkdir -p -- "$cache/upstream"
+        printf 'Downloading the original %s %s\n' "$name" "$release" >&2
+        curl -fsSL --retry 2 -o "$file.part" -- "$url" || { rm -f -- "$file.part"; die "Could not download $url"; }
+        mv -- "$file.part" "$file"
+    fi
+    if [[ -n $want && $(checksum "$file") != "$want" ]]; then
+        die "The original $name $release ($file) does not have the checksum in src/$name/patches/UPSTREAM. Delete the file to download it again."
+    fi
+    dest=$work/original-$name-$release
+    rm -rf -- "$dest"
+    mkdir -p -- "$dest"
+    tar -xzf "$file" -C "$dest"
+    entries=("$dest"/*)
+    ((${#entries[@]} == 1)) && [[ -d ${entries[0]} ]] || die "$file does not hold a single folder."
+    printf '%s\n' "${entries[0]}"
+}
+
+# code_copy NAME DEST: the code without the PKGBUILD and the patches/ record.
+code_copy() {
+    mkdir -p -- "$2"
+    tar -C "$repo/src/$1" --exclude=./PKGBUILD --exclude=./patches -cf - . | tar -C "$2" -xf -
+}
+
+patch_files() {
+    local file
+    for file in "$repo/src/$1"/patches/*.patch; do
+        if [[ -f $file ]]; then printf '%s\n' "$file"; fi
+    done
+}
+
+# apply_patch DIR FILE: make one patch's change (exactly; no fuzz).
+apply_patch() {
+    (cd -- "$1" && git_ apply -p1 --whitespace=nowarn -- "$2")
+}
+
+# recorded NAME DEST: original + every patch, as DEST.
+recorded() {
+    local name=$1 dest=$2 from file
+    read_upstream "$name"
+    from=$(original "$name" "$version" "$sha256")
+    cp -a -- "$from" "$dest"
+    while IFS= read -r file; do
+        apply_patch "$dest" "$file" || die "${file#"$repo"/} no longer applies to the original $name $version."
+    done < <(patch_files "$name")
+}
+
+# changes A B: B's differences from A as a patch (a/ and b/ paths).
+changes() {
+    local snap=$work/snapshot
+    rm -rf -- "$snap"
+    cp -a -- "$1" "$snap"
+    (
+        cd -- "$snap"
+        git_ init -q
+        git_ add -A -f
+        git_ -c user.name=eight -c user.email=eight@localhost commit -q --allow-empty -m before
+        find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf -- {} +
+        tar -C "$2" -cf - . | tar -xf -
+        git_ add -A -f
+        git_ diff --cached --no-renames --no-color --no-ext-diff
+    )
+}
+
+header_of() {  # the description above a patch's first diff
+    awk '/^diff --git / || /^--- / {exit} {print}' "$1"
+}
+
+cmd_check() {
+    local name status=0 differences
+    local -a names=("$@")
+    if ((${#names[@]} == 0)); then mapfile -t names < <(programs); fi
+    for name in "${names[@]}"; do
+        rm -rf -- "$work/record" "$work/code"
+        recorded "$name" "$work/record"
+        code_copy "$name" "$work/code"
+        if differences=$(diff -rq "$work/record" "$work/code" 2>&1); then
+            printf 'ok    %s: the code is the original %s with its %d patches\n' "$name" "$version" "$(patch_files "$name" | wc -l)"
+        else
+            status=1
+            printf 'DIFF  %s: the code differs from the original %s with its patches:\n' "$name" "$version"
+            sed -e "s#$work/record#patches#g; s#$work/code#src/$name#g; s/^/        /" <<<"$differences"
+        fi
+    done
+    if ((status)); then
+        printf '\nRecord an edit with: tools/patches save NAME TITLE\n'
+    fi
+    return "$status"
+}
+
+cmd_save() {
+    (($# == 2)) || die 'Usage: tools/patches save NAME TITLE   (TITLE: lowercase words-with-dashes)'
+    local name=$1 title=$2 last number file
+    [[ $title =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || die "TITLE must be lowercase words joined by dashes, such as gaps-between-windows."
+    recorded "$name" "$work/record"
+    code_copy "$name" "$work/code"
+    if diff -rq "$work/record" "$work/code" >/dev/null 2>&1; then
+        printf 'Nothing to save: src/%s already matches its patches.\n' "$name"
+        return
+    fi
+    last=$(patch_files "$name" | tail -n 1)
+    last=${last##*/}
+    number=$((10#${last%%-*} + 1))
+    printf -v file '%s/src/%s/patches/%02d-%s.patch' "$repo" "$name" "$number" "$title"
+    {
+        printf '%s\n' "$title: describe what this change does and why, in a line or two. This text" \
+            'is the record for whoever reads the patch later; replace this paragraph.' ''
+        changes "$work/record" "$work/code"
+    } >"$file"
+    cmd_check "$name" >/dev/null || die "Saved ${file#"$repo"/}, but the record still differs; run tools/patches check $name."
+    printf 'Saved %s\nWrite its description at the top of the file.\n' "${file#"$repo"/}"
+}
+
+cmd_theme() {
+    local generated=$work/generated file path name target patch before body changed=0
+    python3 "$repo/theme/generate.py" "$generated" --write >/dev/null
+    while IFS= read -r file; do
+        path=${file#"$generated"/code/}
+        name=${path%%/*}
+        path=${path#*/}
+        target=$repo/src/$name/$path
+        if cmp -s -- "$file" "$target"; then continue; fi
+        changed=1
+        if [[ ! -f $repo/src/$name/patches/UPSTREAM ]]; then
+            # Eight's own code (voidlock): the file is simply replaced.
+            cp -- "$file" "$target"
+            printf 'Updated src/%s/%s\n' "$name" "$path"
+            continue
+        fi
+        cmd_check "$name" >/dev/null ||
+            die "src/$name has edits that are not in its patches; save them first (tools/patches check $name)."
+        # The patch that adds the file is rewritten with the new file in it.
+        patch=$(grep -l -x -F -- "+++ b/$path" "$repo/src/$name"/patches/*.patch | head -n 1)
+        [[ -n $patch ]] || die "No patch in src/$name/patches adds $path."
+        rm -rf -- "$work/before" "$work/after"
+        read_upstream "$name"
+        cp -a -- "$(original "$name" "$version" "$sha256")" "$work/before"
+        while IFS= read -r before; do
+            [[ $before == "$patch" ]] && break
+            apply_patch "$work/before" "$before"
+        done < <(patch_files "$name")
+        cp -a -- "$work/before" "$work/after"
+        apply_patch "$work/after" "$patch"
+        cp -- "$file" "$work/after/$path"
+        body=$(changes "$work/before" "$work/after")
+        { header_of "$patch"; printf '%s\n' "$body"; } >"$work/patch"
+        mv -- "$work/patch" "$patch"
+        cp -- "$file" "$target"
+        cmd_check "$name" >/dev/null || die "src/$name no longer matches its patches after the theme change."
+        printf 'Updated src/%s/%s and %s\n' "$name" "$path" "${patch#"$repo"/}"
+    done < <(find "$generated/code" -type f | LC_ALL=C sort)
+    if ((changed)); then
+        printf 'Run ./setup to rebuild the changed programs.\n'
+    else
+        printf 'The code already has the theme in theme/theme.toml.\n'
+    fi
+}
+
+cmd_outdated() {
+    local name latest prefix suffix
+    while IFS= read -r name; do
+        read_upstream "$name"
+        if [[ $track == commit ]]; then
+            latest=$(git ls-remote -- "$git" HEAD | cut -f 1)
+            if [[ -z $latest ]]; then
+                printf '?     %s: could not reach %s\n' "$name" "$git"
+            elif [[ $latest == "$version" ]]; then
+                printf 'ok    %s: the newest commit (%s)\n' "$name" "${version:0:7}"
+            else
+                printf 'NEW   %s: newer code upstream (%s; you have %s): tools/patches upgrade %s %s\n' \
+                    "$name" "${latest:0:7}" "${version:0:7}" "$name" "$latest"
+            fi
+            continue
+        fi
+        prefix=${tag%%\{version\}*}
+        suffix=${tag#*\{version\}}
+        latest=$(git ls-remote --tags --refs -- "$git" | sed 's#.*refs/tags/##' |
+            while IFS= read -r ref; do
+                [[ $ref == "$prefix"*"$suffix" ]] || continue
+                ref=${ref#"$prefix"}
+                ref=${ref%"$suffix"}
+                if [[ $ref =~ ^[0-9]+(\.[0-9]+)*$ ]]; then printf '%s\n' "$ref"; fi
+            done | sort -V | tail -n 1)
+        if [[ -z $latest ]]; then
+            printf '?     %s: could not read the releases at %s\n' "$name" "$git"
+        elif [[ $(printf '%s\n%s\n' "$version" "$latest" | sort -V | tail -n 1) == "$version" ]]; then
+            printf 'ok    %s %s: the newest release\n' "$name" "$version"
+        else
+            printf 'NEW   %s: %s available (you have %s): tools/patches upgrade %s %s\n' \
+                "$name" "$latest" "$version" "$name" "$latest"
+        fi
+    done < <(programs)
+}
+
+cmd_upgrade() {
+    local name=${1:-} release=${2:-} resume=${3:-} state file index count from patches_new
+    [[ -n $name && -n $release && ( -z $resume || $resume == --continue ) ]] ||
+        die 'Usage: tools/patches upgrade NAME VERSION [--continue]'
+    read_upstream "$name"
+    state=$cache/upgrade/$name-$release
+    mapfile -t patches_new < <(patch_files "$name")
+    count=${#patches_new[@]}
+    if [[ -z $resume ]]; then
+        [[ $release != "$version" ]] || die "src/$name is already $version."
+        cmd_check "$name" >/dev/null ||
+            die "src/$name has edits that are not in its patches; save them first (tools/patches check $name)."
+        rm -rf -- "$state"
+        mkdir -p -- "$state/patches"
+        from=$(original "$name" "$release")
+        cp -a -- "$from" "$state/tree"
+        printf '%s\n' "$(checksum "$cache/upstream/$name-$release.tar.gz")" >"$state/sha256"
+        index=0
+    else
+        [[ -f $state/index ]] || die "No upgrade of $name to $release is waiting to continue."
+        index=$(<"$state/index")
+        if find "$state/tree" -name '*.rej' | grep -q .; then
+            die "Finish the change and delete the .rej files in $state/tree first."
+        fi
+        # The change finished by hand becomes the new version of that patch.
+        file=${patches_new[index]}
+        { header_of "$file"; changes "$state/before" "$state/tree"; } >"$state/patches/${file##*/}"
+        index=$((index + 1))
+    fi
+    while ((index < count)); do
+        file=${patches_new[index]}
+        rm -rf -- "$state/before"
+        cp -a -- "$state/tree" "$state/before"
+        if apply_patch "$state/tree" "$file" 2>/dev/null; then
+            # Written again against the new release, so its context is exact.
+            { header_of "$file"; changes "$state/before" "$state/tree"; } >"$state/patches/${file##*/}"
+            printf 'fits  %s\n' "${file##*/}"
+            index=$((index + 1))
+            continue
+        fi
+        (cd -- "$state/tree" && git_ apply -p1 --reject --whitespace=nowarn -- "$file" 2>/dev/null) || true
+        printf '%s\n' "$index" >"$state/index"
+        printf 'NO    %s does not fit %s %s.\n\n' "${file##*/}" "$name" "$release"
+        printf 'src/%s is unchanged. Finish this change by hand in\n  %s\n' "$name" "$state/tree"
+        printf 'The parts that fitted are made; each .rej file there shows a part that did not.\n'
+        printf 'Delete the .rej files when done, then run:\n  tools/patches upgrade %s %s --continue\n' "$name" "$release"
+        exit 1
+    done
+    # Every patch is in: the new release becomes the code.
+    find "$repo/src/$name" -mindepth 1 -maxdepth 1 ! -name PKGBUILD ! -name patches -exec rm -rf -- {} +
+    tar -C "$state/tree" -cf - . | tar -C "$repo/src/$name" -xf -
+    rm -f -- "$repo/src/$name"/patches/*.patch
+    if ((count)); then cp -- "$state/patches"/*.patch "$repo/src/$name/patches/"; fi
+    sed -i.bak -e "s/^version=.*/version=$release/" -e "s/^sha256=.*/sha256=$(<"$state/sha256")/" \
+        "$repo/src/$name/patches/UPSTREAM"
+    if [[ $track == tags ]]; then
+        sed -i.bak -e "s/^pkgver=.*/pkgver=$release/" -e 's/^pkgrel=.*/pkgrel=1/' "$repo/src/$name/PKGBUILD"
+    else
+        awk -F= '$1 == "pkgrel" {$0 = "pkgrel=" $2 + 1} {print}' "$repo/src/$name/PKGBUILD" >"$work/PKGBUILD"
+        cat -- "$work/PKGBUILD" >"$repo/src/$name/PKGBUILD"
+    fi
+    rm -f -- "$repo/src/$name/patches/UPSTREAM.bak" "$repo/src/$name/PKGBUILD.bak"
+    rm -rf -- "$state"
+    cmd_check "$name"
+    printf '\nsrc/%s is now %s. Review the change with git diff, then run ./setup to build it.\n' "$name" "$release"
+}
+
+command=${1:-}
+shift || true
+case $command in
+    check) cmd_check "$@" ;;
+    save) cmd_save "$@" ;;
+    theme) (($# == 0)) || die 'Usage: tools/patches theme'; cmd_theme ;;
+    outdated) cmd_outdated ;;
+    upgrade) cmd_upgrade "$@" ;;
+    *) sed -n '2,14s/^# \{0,1\}//p' "$0"; [[ $command == -h || $command == --help ]] ;;
+esac

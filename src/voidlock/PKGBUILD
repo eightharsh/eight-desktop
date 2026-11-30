@@ -1,0 +1,30 @@
+pkgname=eight-voidlock
+pkgver=1.3.2
+pkgrel=1
+pkgdesc='voidlock, the Eight Wayland screen locker: blurred wallpaper, clock and typing dots'
+arch=('x86_64')
+url='https://github.com/eightharsh'
+license=('ISC')
+depends=('glibc' 'wayland' 'libxkbcommon' 'pixman' 'fcft' 'libpng' 'libjpeg-turbo' 'pam')
+makedepends=('wayland-protocols')
+options=('!debug')
+
+# The code is this folder, with the changes in patches/ already made. makepkg
+# builds a copy: ./setup runs it with BUILDDIR outside this folder.
+prepare() {
+  case $srcdir/ in "$startdir"/*) echo "Build with ./setup (or BUILDDIR outside $startdir)." >&2; return 1 ;; esac
+  rm -rf "$srcdir/voidlock"
+  mkdir -p "$srcdir/voidlock"
+  tar -C "$startdir" --exclude=./PKGBUILD --exclude=./patches -cf - . | tar -C "$srcdir/voidlock" -xf -
+}
+
+build() {
+  cd voidlock
+  make
+}
+
+package() {
+  cd voidlock
+  make DESTDIR="$pkgdir" install
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

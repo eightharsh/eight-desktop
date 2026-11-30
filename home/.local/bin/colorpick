@@ -1,0 +1,20 @@
+#!/bin/sh
+# Click anywhere on screen: the colour of that pixel is copied as #rrggbb.
+set -eu
+
+point=$(slurp -p </dev/null) || exit 0
+# One pixel as a binary PPM: the header, then three bytes (red, green, blue).
+color=$(grim -g "$point" -t ppm - | python3 -c '
+import sys
+data = sys.stdin.buffer.read()
+fields, i = [], 0
+while len(fields) < 4:
+    while data[i:i + 1].isspace(): i += 1
+    start = i
+    while not data[i:i + 1].isspace(): i += 1
+    fields.append(data[start:i])
+r, g, b = data[i + 1:i + 4]
+print(f"#{r:02x}{g:02x}{b:02x}")')
+printf '%s' "$color" | wl-copy
+notify-send -a 'Colour picker' "Copied $color" "<span background=\"$color\">                    </span>" 2>/dev/null || true
+printf '%s\n' "$color"

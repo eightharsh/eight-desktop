@@ -1,0 +1,11 @@
+/* Eight's font, colours and spacing for wmenu, written by tools/patches
+ * theme from theme/theme.toml. Change them there, not here. */
+#define EIGHT_FONT         "${mono_font} ${bar_font_size}"
+#define EIGHT_NORMAL_BG    0x${workspace}ff
+#define EIGHT_NORMAL_FG    0x${text}ff
+#define EIGHT_PROMPT_BG    0x${workspace}ff
+#define EIGHT_PROMPT_FG    0x${secondary}ff
+#define EIGHT_SELECTION_BG 0x${selection}ff
+#define EIGHT_SELECTION_FG 0x${selection_text}ff
+#define EIGHT_PADDING_X    ${bar_padding_x}
+#define EIGHT_PADDING_Y    ${bar_padding_y}

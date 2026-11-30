@@ -1,0 +1,96 @@
+#!/bin/bash
+# Run a program on untrusted input in a bubblewrap sandbox.
+#
+#   sandbox [--net] [--x11] PROGRAM [ARG...]
+#
+# The program sees an empty, throw-away home with only the files and folders
+# named in its arguments (read-only) and the read-only appearance settings
+# below; read-only /usr and /etc; a private /tmp; its own processes; no
+# network unless --net; no D-Bus, so no keyring, portals or notifications;
+# and the Wayland display, PipeWire sound and the GPU. --x11 adds the XWayland
+# display for X11-only programs such as nsxiv; X11 lets it see other X11
+# windows, so use it only when needed. Nothing it writes is kept.
+set -euo pipefail
+
+usage() {
+    printf '%s\n' 'Usage: sandbox [--net] [--x11] PROGRAM [ARG...]' >&2
+    exit 2
+}
+
+net=0 x11=0
+while (($#)); do
+    case $1 in
+        --net) net=1 ;;
+        --x11) x11=1 ;;
+        --) shift; break ;;
+        -h|--help) usage ;;
+        -*) usage ;;
+        *) break ;;
+    esac
+    shift
+done
+(($#)) || usage
+
+runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+args=(
+    --unshare-all --die-with-parent --new-session --hostname sandbox
+    --ro-bind /usr /usr --ro-bind /etc /etc
+    --symlink usr/bin /bin --symlink usr/bin /sbin
+    --symlink usr/lib /lib --symlink usr/lib /lib64
+    --proc /proc --dev /dev --ro-bind /sys /sys
+    --tmpfs /tmp --tmpfs /var --tmpfs /run
+    --tmpfs "$HOME" --dir "$runtime" --chmod 0700 "$runtime"
+    --clearenv
+    --setenv HOME "$HOME" --setenv USER "$(id -un)" --setenv LANG "${LANG:-C.UTF-8}"
+    --setenv PATH /usr/local/bin:/usr/bin --setenv TERM "${TERM:-xterm-256color}"
+    --setenv XDG_RUNTIME_DIR "$runtime" --setenv XDG_SESSION_TYPE wayland
+    --setenv XDG_CONFIG_HOME "$HOME/.config" --setenv XDG_DATA_HOME "$HOME/.local/share"
+)
+if ((net)); then
+    args+=(--share-net)
+    # /etc/resolv.conf points into systemd-resolved's directory under /run.
+    if [[ -d /run/systemd/resolve ]]; then args+=(--ro-bind /run/systemd/resolve /run/systemd/resolve); fi
+fi
+if [[ -e /dev/dri ]]; then args+=(--dev-bind /dev/dri /dev/dri); fi
+if [[ -d /opt ]]; then args+=(--ro-bind /opt /opt); fi
+
+# The display and sound.
+if [[ -n ${WAYLAND_DISPLAY:-} && -S $runtime/$WAYLAND_DISPLAY ]]; then
+    args+=(--ro-bind "$runtime/$WAYLAND_DISPLAY" "$runtime/$WAYLAND_DISPLAY"
+        --setenv WAYLAND_DISPLAY "$WAYLAND_DISPLAY")
+fi
+for socket in pipewire-0 pulse/native; do
+    if [[ -S $runtime/$socket ]]; then args+=(--ro-bind "$runtime/$socket" "$runtime/$socket"); fi
+done
+if ((x11)) && [[ -n ${DISPLAY:-} ]]; then
+    args+=(--ro-bind /tmp/.X11-unix /tmp/.X11-unix --setenv DISPLAY "$DISPLAY")
+fi
+
+# Appearance only (themes, fonts, viewer settings), read-only; no secrets.
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+for path in "$config"/{gtk-3.0,gtk-4.0,fontconfig,qt6ct,Kvantum,mpv,zathura} \
+    "$data"/themes "$data"/icons; do
+    if [[ -e $path ]]; then args+=(--ro-bind "$path" "$HOME/${path#"$HOME"/}"); fi
+done
+args+=(--setenv QT_QPA_PLATFORMTHEME qt6ct)
+
+# Each argument that names an existing file or folder is shared read-only at
+# its own path, so the program opens it as usual. The whole home folder, /,
+# /home and the runtime folder are never shared, even when named.
+for arg in "$@"; do
+    if [[ -e $arg ]]; then
+        path=$(realpath -- "$arg")
+        case $path in
+            /|/home|"$HOME"|/run|/run/user|"$runtime")
+                printf 'sandbox: not sharing %s; name the files inside it instead\n' "$path" >&2 ;;
+            *) args+=(--ro-bind "$path" "$path") ;;
+        esac
+    fi
+done
+# A program given by path, such as ./script.sh, runs from its shared copy.
+program=$1
+if [[ $program == */* && -e $program ]]; then program=$(realpath -- "$program"); fi
+shift
+
+exec bwrap "${args[@]}" --chdir "$HOME" -- "$program" "$@"

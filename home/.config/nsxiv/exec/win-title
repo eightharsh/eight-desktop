@@ -1,0 +1,4 @@
+#!/bin/sh
+# Eight nsxiv window title, shown in the dwl bar: name and position.
+exec 2>/dev/null
+printf '%s [%s/%s]' "${1##*/}" "$2" "$3"

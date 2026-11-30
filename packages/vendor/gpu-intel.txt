@@ -1,0 +1,4 @@
+# Intel graphics: Vulkan (Zed), VA-API video decoding (iHD), intel_gpu_top
+vulkan-intel
+intel-media-driver
+intel-gpu-tools

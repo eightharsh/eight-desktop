@@ -1,0 +1,64 @@
+When the typed text does not match an item the normal way, items that
+contain its letters in order are listed after the other matches ("lbrw"
+finds librewolf). ASCII letters only. Written for Eight.
+
+diff --git a/menu.c b/menu.c
+index 9bf600b..638d4df 100644
+--- a/menu.c
++++ b/menu.c
+@@ -296,10 +296,24 @@ static void append_match(struct item *item, struct item **first, struct item **l
+ 	*last = item;
+ }
+ 
++/* ASCII subsequence fallback. Ordinary matching also handles non-ASCII queries. */
++static bool fuzzy_token(struct menu *menu, const char *text, const char *token) {
++	for (; *token; token++, text++) {
++		if ((unsigned char)*token >= 128)
++			return false;
++		while (*text && menu->strncmp(text, token, 1))
++			text++;
++		if (!*text)
++			return false;
++	}
++	return true;
++}
++
+ static void match_items(struct menu *menu) {
+ 	struct item *lexact = NULL, *exactend = NULL;
+ 	struct item *lprefix = NULL, *prefixend = NULL;
+ 	struct item *lsubstr  = NULL, *substrend = NULL;
++	struct item *lfuzzy = NULL, *fuzzyend = NULL;
+ 	char buf[sizeof menu->input], *tok;
+ 	char **tokv = NULL;
+ 	int i, tokc = 0;
+@@ -336,7 +350,12 @@ static void match_items(struct menu *menu) {
+ 			}
+ 		}
+ 		if (i != tokc) {
+-			/* not all tokens match */
++			for (i = 0; i < tokc; i++) {
++				if (!fuzzy_token(menu, item->text, tokv[i]))
++					break;
++			}
++			if (i == tokc)
++				append_match(item, &lfuzzy, &fuzzyend);
+ 			continue;
+ 		}
+ 		if (!tokc || !menu->strncmp(menu->input, item->text, input_len + 1)) {
+@@ -373,6 +392,16 @@ static void match_items(struct menu *menu) {
+ 		menu->matches_end = substrend;
+ 	}
+ 
++	if (lfuzzy) {
++		if (menu->matches_end) {
++			menu->matches_end->next_match = lfuzzy;
++			lfuzzy->prev_match = menu->matches_end;
++		} else {
++			menu->matches = lfuzzy;
++		}
++		menu->matches_end = fuzzyend;
++	}
++
+ 	page_items(menu);
+ 	if (menu->pages) {
+ 		menu->sel = menu->pages->first;

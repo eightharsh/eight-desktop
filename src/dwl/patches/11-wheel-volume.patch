@@ -1,0 +1,17 @@
+Alt + mouse wheel turns the volume up and down with the volume command, like
+the volume keys. Upstream binds it to volume-up_EXAMPLE and
+volume-down_EXAMPLE, which do not exist.
+
+diff --git a/config.def.h b/config.def.h
+index cfd9712..d05d3b0 100644
+--- a/config.def.h
++++ b/config.def.h
+@@ -210,6 +210,6 @@ static const Button buttons[] = {
+ };
+ 
+ static const Axis axes[] = {
+-	{ MODKEY, AxisUp,   spawn, SHCMD("volume-up_EXAMPLE") },
+-	{ MODKEY, AxisDown, spawn, SHCMD("volume-down_EXAMPLE") },
++	{ MODKEY, AxisUp,   spawn, SHCMD("volume up") },
++	{ MODKEY, AxisDown, spawn, SHCMD("volume down") },
+ };

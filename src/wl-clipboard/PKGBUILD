@@ -1,0 +1,31 @@
+pkgname=eight-wl-clipboard
+pkgver=2.3.0
+pkgrel=1
+pkgdesc='Wayland clipboard utilities built from pinned upstream source'
+arch=('x86_64')
+url='https://github.com/bugaevc/wl-clipboard'
+license=('GPL-3.0-or-later')
+depends=('glibc' 'wayland')
+makedepends=('meson' 'ninja' 'wayland-protocols')
+provides=("wl-clipboard=$pkgver")
+conflicts=('wl-clipboard')
+
+# The code is this folder, with the changes in patches/ already made. makepkg
+# builds a copy: ./setup runs it with BUILDDIR outside this folder.
+prepare() {
+  case $srcdir/ in "$startdir"/*) echo "Build with ./setup (or BUILDDIR outside $startdir)." >&2; return 1 ;; esac
+  rm -rf "$srcdir/wl-clipboard"
+  mkdir -p "$srcdir/wl-clipboard"
+  tar -C "$startdir" --exclude=./PKGBUILD --exclude=./patches -cf - . | tar -C "$srcdir/wl-clipboard" -xf -
+}
+
+build() {
+  cd wl-clipboard
+  meson setup build --prefix=/usr --buildtype=release --wrap-mode=nodownload
+  meson compile -C build
+}
+
+package() {
+  cd wl-clipboard
+  DESTDIR="$pkgdir" meson install -C build --no-rebuild
+}

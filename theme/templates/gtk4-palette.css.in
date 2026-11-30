@@ -1,0 +1,37 @@
+/* Eight colors over GTK4 Adwaita and libadwaita. */
+:root {
+  --window-bg-color: $raised;
+  --window-fg-color: $text;
+  --view-bg-color: $workspace;
+  --view-fg-color: $text;
+  --headerbar-bg-color: $chrome;
+  --headerbar-fg-color: $text;
+  --popover-bg-color: $raised;
+  --popover-fg-color: $text;
+  --accent-bg-color: $selection;
+  --accent-fg-color: $selection_text;
+  --accent-color: $focus;
+  --warning-color: $warning;
+  --error-color: $error;
+  --success-color: $success;
+}
+
+/* Plain GTK4 and libadwaita do not cover identical color variables. */
+window.background { background-color: $raised; color: $text; }
+entry { background-color: $recessed; color: $text; }
+entry:focus-within { outline-color: $focus; }
+entry selection, textview text selection {
+  background-color: $selection;
+  color: $selection_text;
+}
+entry:disabled { color: $disabled; }
+button:not(.suggested-action):not(.destructive-action):not(.flat) {
+  background-color: $raised;
+  background-image: none;
+}
+button:not(.suggested-action):not(.destructive-action):not(.flat):hover {
+  background-color: $hover;
+}
+button:not(.suggested-action):not(.destructive-action):not(.flat):active {
+  background-color: $pressed;
+}

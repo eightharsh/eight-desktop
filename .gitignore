@@ -1,0 +1,6 @@
+.DS_Store
+__pycache__/
+# Host profiles belong to their machine; ./setup writes them (hosts/README.md).
+/hosts/*.toml
+# The guides stay on this computer, out of the repository.
+/docs/

@@ -1,0 +1,32 @@
+pkgname=eight-wmenu
+pkgver=0.2.0
+pkgrel=6
+pkgdesc='Upstream wmenu built from source for Eight'
+arch=('x86_64')
+url='https://codeberg.org/adnano/wmenu'
+license=('MIT')
+depends=('glibc' 'cairo' 'pango' 'libxkbcommon' 'wayland')
+makedepends=('meson' 'ninja' 'scdoc' 'wayland-protocols')
+provides=("wmenu=$pkgver")
+conflicts=('wmenu')
+
+# The code is this folder, with the changes in patches/ already made. makepkg
+# builds a copy: ./setup runs it with BUILDDIR outside this folder.
+prepare() {
+  case $srcdir/ in "$startdir"/*) echo "Build with ./setup (or BUILDDIR outside $startdir)." >&2; return 1 ;; esac
+  rm -rf "$srcdir/wmenu"
+  mkdir -p "$srcdir/wmenu"
+  tar -C "$startdir" --exclude=./PKGBUILD --exclude=./patches -cf - . | tar -C "$srcdir/wmenu" -xf -
+}
+
+build() {
+  cd wmenu
+  meson setup build --prefix=/usr --sysconfdir=/etc --buildtype=release --wrap-mode=nodownload
+  meson compile -C build
+}
+
+package() {
+  cd wmenu
+  DESTDIR="$pkgdir" meson install -C build --no-rebuild
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

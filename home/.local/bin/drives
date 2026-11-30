@@ -1,0 +1,39 @@
+#!/bin/bash
+# Mount or unmount drives with wmenu through udisks, as PCManFM does.
+# Removable drives mount without a password; internal disks ask through the
+# polkit prompt. Mounts appear under /run/media/$USER.
+set -u
+
+field() { [[ $1 =~ $2=\"([^\"]*)\" ]] && printf '%b' "${BASH_REMATCH[1]}"; }
+
+entries=()
+while IFS= read -r line; do
+    name=$(field "$line" NAME) type=$(field "$line" TYPE) fstype=$(field "$line" FSTYPE)
+    size=$(field "$line" SIZE) mountpoint=$(field "$line" MOUNTPOINT) label=$(field "$line" LABEL)
+    [[ $type == part || $type == disk ]] || continue
+    case $fstype in ''|swap|crypto_LUKS|linux_raid_member|LVM2_member) continue ;; esac
+    if [[ -z $mountpoint ]]; then
+        entries+=("Mount    $name  $size $fstype${label:+  $label}")
+    elif [[ $mountpoint == /run/media/* || $mountpoint == /media/* || $mountpoint == /mnt/* ]]; then
+        entries+=("Unmount  $name  $mountpoint")
+    fi
+done < <(lsblk -nPpo NAME,TYPE,FSTYPE,SIZE,MOUNTPOINT,LABEL)
+
+if ((${#entries[@]} == 0)); then
+    notify-send -a Eight -- 'Drives' 'Nothing to mount or unmount.'
+    exit 0
+fi
+choice=$(printf '%s\n' "${entries[@]}" | wmenu -i -l 10 -p Drives) || exit 0
+read -r action device _ <<<"$choice"
+
+if [[ $action == Mount ]]; then
+    result=$(udisksctl mount -b "$device" 2>&1)
+else
+    result=$(udisksctl unmount -b "$device" 2>&1)
+fi
+status=$?
+if ((status == 0)); then
+    notify-send -a Eight -- "$action" "$result"
+else
+    notify-send -a Eight -u critical -- "$action failed: $device" "$result"
+fi

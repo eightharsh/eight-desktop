@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+choice=$(printf '%s\n' 'Full screen' 'Select region' | wmenu -i -p Screenshot) || exit 0
+case $choice in
+    'Full screen') mode=screen ;;
+    'Select region') mode=region ;;
+    *) exit 0 ;;
+esac
+
+exec "$(dirname -- "$0")/capture" "$mode"

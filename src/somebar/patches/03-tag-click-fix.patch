@@ -1,0 +1,22 @@
+Fix clicks on the tags. The loop over the tags counted down with an unsigned
+number, so "tag >= 0" was always true: a click left of the first tag ran
+past it and read outside the list. Count down safely, and let a tag's first
+pixel count as the tag. Written for Eight.
+
+diff --git a/src/bar.cpp b/src/bar.cpp
+index 507ce62..4200f00 100644
+--- a/src/bar.cpp
++++ b/src/bar.cpp
+@@ -181,8 +181,10 @@ void Bar::click(Monitor* mon, int x, int, int btn)
+ 		control = ClkWinTitle;
+ 	} else if (x > _layoutCmp.x) {
+ 		control = ClkLayoutSymbol;
+-	} else for (auto tag = _tags.size()-1; tag >= 0; tag--) {
+-		if (x > _tags[tag].component.x) {
++	} else for (auto next = _tags.size(); next > 0; ) {
++		const auto tag = --next;
++		const auto &entry = _tags[tag];
++		if (x >= entry.component.x) {
+ 			control = ClkTagBar;
+ 			arg.ui = 1<<tag;
+ 			argp = &arg;

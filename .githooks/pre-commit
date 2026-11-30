@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Before each commit: a program whose code is in the commit must still be its
+# original release plus its patches/ record (tools/patches check). Turned on
+# with: git config core.hooksPath .githooks. Skip once: git commit --no-verify.
+set -euo pipefail
+repo=$(git rev-parse --show-toplevel)
+names=()
+while IFS= read -r name; do
+    if [[ -f $repo/src/$name/patches/UPSTREAM ]]; then names+=("$name"); fi
+done < <(git diff --cached --name-only -- src | awk -F / 'NF > 2 {print $2}' | sort -u)
+((${#names[@]})) || exit 0
+if ! "$repo/tools/patches" check "${names[@]}"; then
+    printf '\nThe commit stopped: record the change with tools/patches save NAME TITLE,\n' >&2
+    printf 'or commit anyway with git commit --no-verify.\n' >&2
+    exit 1
+fi

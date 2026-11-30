@@ -1,0 +1,14 @@
+# After every package change, list configuration files pacman left beside
+# edited ones (.pacnew) or after removing a package (.pacsave), so their
+# changes are merged instead of missed.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Checking for configuration files to merge (.pacnew, .pacsave)...
+When = PostTransaction
+Exec = /usr/local/bin/eight-pacnew-check

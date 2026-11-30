@@ -1,0 +1,30 @@
+#!/bin/sh
+# Play a video link or file in mpv without keeping a terminal open.
+#   play URL|FILE...   play the given links or files
+#   play               play the link or file path on the clipboard, or ask in wmenu
+# mpv is detached from the caller; failures are reported as notifications.
+
+looks_playable() {
+    case $1 in
+        http://*|https://*|ytdl://*) return 0 ;;
+    esac
+    [ -f "$1" ]
+}
+
+if [ $# -eq 0 ]; then
+    clip=$(wl-paste --no-newline --type text 2>/dev/null | head -n 1)
+    if [ -n "$clip" ] && looks_playable "$clip"; then
+        set -- "$clip"
+    else
+        entry=$(printf '' | wmenu -p 'Play link') || exit 0
+        [ -n "$entry" ] || exit 0
+        set -- "$entry"
+    fi
+fi
+
+# Show the window at once while yt-dlp resolves the link.
+setsid -f sh -c '
+    if ! mpv --force-window=immediate -- "$@" >/dev/null 2>&1; then
+        notify-send -a Eight "Could not play" "$1" 2>/dev/null
+    fi
+' play "$@" </dev/null >/dev/null 2>&1

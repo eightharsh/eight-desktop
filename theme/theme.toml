@@ -1,0 +1,49 @@
+# Core roles are defined in instrument-graphite.staging.json.
+[terminal_colors]
+blue = "#8CAAF3"
+magenta = "#C0A6D7"
+cyan = "#82B9AE"
+bright_black = "#87919A"
+bright_red = "#FFB1A7"
+bright_green = "#B9E1BF"
+bright_yellow = "#FFDA91"
+bright_blue = "#A9C3FF"
+bright_magenta = "#E2CBF3"
+bright_cyan = "#B1EDE0"
+
+[terminal]
+shell = "/usr/bin/zsh"
+font = "IBM Plex Mono"
+size = 11
+# Row height in pixels for foot; the font's own is 21. 23 eases long reading
+# and fills a full-height 876 px window with 38 rows.
+line_height = 23
+# The text grid fills the window edge to edge, like the bar above it.
+padding_x = 0
+padding_y = 0
+ansi = [
+  "canvas", "error", "success", "warning",
+  "blue", "magenta", "cyan", "secondary",
+  "bright_black", "bright_red", "bright_green", "bright_yellow",
+  "bright_blue", "bright_magenta", "bright_cyan", "text",
+]
+
+[desktop]
+font = "IBM Plex Sans"
+size = 11
+icons = "Papirus-Dark-Grey"
+
+[bar]
+font_size = 10
+padding_x = 8
+padding_y = 3
+
+[lock]
+# voidlock text and fonts, compiled into eight-voidlock's config.h.
+message = "enter the void"
+fail_message = "the void refused"
+font = "IBM Plex Mono"
+size = 18
+detail_size = 10
+# Extra pixels between the message's letters.
+letter_spacing = 4

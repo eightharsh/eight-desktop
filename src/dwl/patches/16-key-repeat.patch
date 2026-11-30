@@ -1,0 +1,19 @@
+A held key repeats after 300 ms instead of 600, 40 times a second instead
+of 25, so holding Backspace, or j and k in Neovim, keeps up. Written for
+Eight.
+
+diff --git a/config.def.h b/config.def.h
+index 4d42aa4..f9c8ff2 100644
+--- a/config.def.h
++++ b/config.def.h
+@@ -64,8 +64,8 @@ static const struct xkb_rule_names xkb_rules = {
+ 	.options = NULL,
+ };
+ 
+-static const int repeat_rate = 25;
+-static const int repeat_delay = 600;
++static const int repeat_rate = 40;
++static const int repeat_delay = 300;
+ 
+ /* Trackpad */
+ static const int tap_to_click = 1;

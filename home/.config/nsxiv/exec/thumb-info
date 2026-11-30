@@ -1,0 +1,4 @@
+#!/bin/sh
+# Eight nsxiv status bar for a thumbnail: name and file size.
+exec 2>/dev/null
+printf '%s  %s\n' "${4##*/}" "$(du -Hh -- "$4" | cut -f 1)"

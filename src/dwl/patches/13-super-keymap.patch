@@ -1,0 +1,160 @@
+Eight's keymap on the Super (Windows) key, so Alt stays with the
+applications (browser back and forward, the shell's word moves). Every
+shortcut is Super plus one key, with Shift for the stronger or second one
+and Ctrl for the third, and none needs Fn on a 60% keyboard: no F-keys,
+arrows, Print or Delete. First letters (B browser, E files, W wallpaper, A
+audio, D drives, P password, O one-time code, C calculator), symbols that
+mean the action (- and = volume, [ and ] narrower and wider, / help) and
+Windows habits (L lock, V clipboard, . emoji, X power menu, Shift+S area
+screenshot). Super+Shift+Q closes a window, Super+, the next monitor.
+Print, volume and media keys keep their bindings for full-size keyboards.
+The floating layout and the previous-layout key are dropped (one window
+still floats with Super+Shift+Space). Written for Eight; home/.local/bin/keys
+lists the same shortcuts.
+
+diff --git a/config.def.h b/config.def.h
+index ab86eaf..fb9f231 100644
+--- a/config.def.h
++++ b/config.def.h
+@@ -111,7 +111,8 @@ LIBINPUT_CONFIG_TAP_MAP_LMR -- 1/2/3 finger tap maps to left/middle/right
+ static const enum libinput_config_tap_button_map button_map = LIBINPUT_CONFIG_TAP_MAP_LRM;
+ 
+ /* If you want to use the windows key for MODKEY, use WLR_MODIFIER_LOGO */
+-#define MODKEY WLR_MODIFIER_ALT
++/* Eight: the Super (Windows) key, so Alt stays with the applications. */
++#define MODKEY WLR_MODIFIER_LOGO
+ 
+ #define TAGKEYS(KEY,TAG) \
+ 	{ MODKEY,                    KEY,            view,            {.ui = 1 << TAG} }, \
+@@ -127,28 +128,72 @@ static const char *termcmd[] = { "foot", NULL };
+ static const char *menucmd[] = { "wmenu-run", "-i", NULL };
+ 
+ static const Key keys[] = {
++	/* Eight's keys: Super plus one key (Shift: the stronger or second one),
++	 * all reachable on a 60% keyboard without Fn. home/.local/bin/keys lists
++	 * the same shortcuts: keep the two in step. */
+ 	/* modifier                  key                  function          argument */
+-	{ MODKEY,                    XKB_KEY_p,           spawn,            {.v = menucmd} },
++	/* Apps and menus */
++	{ MODKEY,                      XKB_KEY_space,       spawn,            {.v = menucmd} },
++	{ MODKEY,                      XKB_KEY_Return,      spawn,            {.v = termcmd} },
++	{ MODKEY,                      XKB_KEY_b,           spawn,            SHCMD("gtk-launch librewolf") },
++	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_b,           spawn,            SHCMD("helium-browser") },
++	{ MODKEY,                      XKB_KEY_e,           spawn,            SHCMD("pcmanfm") },
++	{ MODKEY,                      XKB_KEY_z,           spawn,            SHCMD("zeditor") },
++	{ MODKEY,                      XKB_KEY_v,           spawn,            SHCMD("clipboard") },
++	{ MODKEY,                      XKB_KEY_period,      spawn,            SHCMD("emoji") },
++	{ MODKEY,                      XKB_KEY_p,           spawn,            SHCMD("password") },
++	{ MODKEY,                      XKB_KEY_o,           spawn,            SHCMD("otp") },
++	{ MODKEY,                      XKB_KEY_c,           spawn,            SHCMD("calc") },
++	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_c,           spawn,            SHCMD("colorpick") },
++	{ MODKEY,                      XKB_KEY_w,           spawn,            SHCMD("wallpaper") },
++	{ MODKEY,                      XKB_KEY_a,           spawn,            SHCMD("audioswitch") },
++	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_a,           spawn,            SHCMD("pavucontrol") },
++	{ MODKEY,                      XKB_KEY_d,           spawn,            SHCMD("drives") },
++	{ MODKEY,                      XKB_KEY_slash,       spawn,            SHCMD("keys") },
++	/* Volume (minus, equals = plus, Shift+M mute); volume shows the level and
++	 * refreshes the bar's volume block */
++	{ MODKEY,                      XKB_KEY_minus,       spawn,            SHCMD("volume down") },
++	{ MODKEY,                      XKB_KEY_equal,       spawn,            SHCMD("volume up") },
++	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_m,           spawn,            SHCMD("volume mute") },
++	/* Screenshots and recording */
++	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_s,           spawn,            SHCMD("\"$HOME/.local/bin/capture\" region") },
++	{ MODKEY|WLR_MODIFIER_CTRL,    XKB_KEY_s,           spawn,            SHCMD("\"$HOME/.local/bin/capture\" screen") },
++	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_r,           spawn,            SHCMD("\"$HOME/.local/bin/record\"") },
++	/* Windows */
++	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_q,           killclient,       {0} },
++	{ MODKEY,                      XKB_KEY_j,           focusstack,       {.i = +1} },
++	{ MODKEY,                      XKB_KEY_k,           focusstack,       {.i = -1} },
++	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_j,           movestack,        {.i = +1} },
++	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_k,           movestack,        {.i = -1} },
++	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_Return,      zoom,             {0} },
++	{ MODKEY,                      XKB_KEY_bracketleft, setmfact,         {.f = -0.05f} },
++	{ MODKEY,                      XKB_KEY_bracketright, setmfact,         {.f = +0.05f} },
++	{ MODKEY,                      XKB_KEY_i,           incnmaster,       {.i = +1} },
++	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_i,           incnmaster,       {.i = -1} },
++	{ MODKEY,                      XKB_KEY_f,           togglefullscreen, {0} },
++	{ MODKEY,                      XKB_KEY_t,           setlayout,        {.v = &layouts[0]} },
++	{ MODKEY,                      XKB_KEY_m,           setlayout,        {.v = &layouts[2]} },
++	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_space,       togglefloating,   {0} },
++	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_t,           togglealwaysontop, {0} },
++	{ MODKEY,                      XKB_KEY_s,           togglesticky,     {0} },
++	/* Tags (TAGKEYS: Super, Shift moves the window, Ctrl also shows) and monitors */
++	{ MODKEY,                      XKB_KEY_Tab,         view,             {0} },
++	{ MODKEY,                      XKB_KEY_0,           view,             {.ui = ~0} },
++	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_0,           tag,              {.ui = ~0} },
++	{ MODKEY,                      XKB_KEY_comma,       focusmon,         {.i = WLR_DIRECTION_RIGHT} },
++	{ MODKEY|WLR_MODIFIER_SHIFT,   XKB_KEY_comma,       tagmon,           {.i = WLR_DIRECTION_RIGHT} },
++	TAGKEYS(                     XKB_KEY_1,           0),
++	TAGKEYS(                     XKB_KEY_2,           1),
++	TAGKEYS(                     XKB_KEY_3,           2),
++	TAGKEYS(                     XKB_KEY_4,           3),
++	TAGKEYS(                     XKB_KEY_5,           4),
++	/* System */
++	{ MODKEY,                      XKB_KEY_l,           spawn,            SHCMD("voidlock") },
++	{ MODKEY,                      XKB_KEY_x,           spawn,            SHCMD("powermenu") },
++	/* Keys a full-size keyboard has: Print, volume and media keys */
+ 	{ 0,                         XKB_KEY_Print,       spawn, SHCMD("\"$HOME/.local/bin/capture\" screen") },
+ 	{ WLR_MODIFIER_SHIFT,        XKB_KEY_Print,       spawn, SHCMD("\"$HOME/.local/bin/capture\" region") },
+ 	{ WLR_MODIFIER_CTRL,         XKB_KEY_Print,       spawn, SHCMD("\"$HOME/.local/bin/record\"") },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Return,      spawn,            {.v = termcmd} },
+-	/* Eight applications */
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_b,           spawn,            SHCMD("gtk-launch librewolf") },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_f,           spawn,            SHCMD("pcmanfm") },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_z,           spawn,            SHCMD("zeditor") },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_l,           spawn,            SHCMD("voidlock") },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_w,           spawn,            SHCMD("wallpaper") },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_v,           spawn,            SHCMD("clipboard") },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_a,           spawn,            SHCMD("audioswitch") },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_m,           spawn,            SHCMD("pavucontrol") },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_e,           spawn,            SHCMD("emoji") },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_d,           spawn,            SHCMD("drives") },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_x,           spawn,            SHCMD("powermenu") },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_p,           spawn,            SHCMD("colorpick") },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_question,    spawn,            SHCMD("keys") },
+-	/* Volume and media keys; Alt+F10-F12 for keyboards without them. volume
+-	 * shows the level and refreshes the bar's volume block. */
+ 	{ 0, XKB_KEY_XF86AudioRaiseVolume, spawn, SHCMD("volume up") },
+ 	{ 0, XKB_KEY_XF86AudioLowerVolume, spawn, SHCMD("volume down") },
+ 	{ 0, XKB_KEY_XF86AudioMute,        spawn, SHCMD("volume mute") },
+@@ -158,40 +203,6 @@ static const Key keys[] = {
+ 	{ 0, XKB_KEY_XF86AudioNext,        spawn, SHCMD("playerctl next") },
+ 	{ 0, XKB_KEY_XF86AudioPrev,        spawn, SHCMD("playerctl previous") },
+ 	{ 0, XKB_KEY_XF86AudioStop,        spawn, SHCMD("playerctl stop") },
+-	{ MODKEY, XKB_KEY_F10, spawn, SHCMD("volume mute") },
+-	{ MODKEY, XKB_KEY_F11, spawn, SHCMD("volume down") },
+-	{ MODKEY, XKB_KEY_F12, spawn, SHCMD("volume up") },
+-	{ MODKEY,                    XKB_KEY_j,           focusstack,       {.i = +1} },
+-	{ MODKEY,                    XKB_KEY_k,           focusstack,       {.i = -1} },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_j,           movestack,        {.i = +1} },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_k,           movestack,        {.i = -1} },
+-	{ MODKEY,                    XKB_KEY_i,           incnmaster,       {.i = +1} },
+-	{ MODKEY,                    XKB_KEY_d,           incnmaster,       {.i = -1} },
+-	{ MODKEY,                    XKB_KEY_h,           setmfact,         {.f = -0.05f} },
+-	{ MODKEY,                    XKB_KEY_l,           setmfact,         {.f = +0.05f} },
+-	{ MODKEY,                    XKB_KEY_Return,      zoom,             {0} },
+-	{ MODKEY,                    XKB_KEY_Tab,         view,             {0} },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_c,           killclient,       {0} },
+-	{ MODKEY,                    XKB_KEY_t,           setlayout,        {.v = &layouts[0]} },
+-	{ MODKEY,                    XKB_KEY_f,           setlayout,        {.v = &layouts[1]} },
+-	{ MODKEY,                    XKB_KEY_m,           setlayout,        {.v = &layouts[2]} },
+-	{ MODKEY,                    XKB_KEY_space,       setlayout,        {0} },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_space,       togglefloating,   {0} },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_t,           togglealwaysontop, {0} },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_s,           togglesticky,     {0} },
+-	{ MODKEY,                    XKB_KEY_e,           togglefullscreen, {0} },
+-	{ MODKEY,                    XKB_KEY_0,           view,             {.ui = ~0} },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_0,           tag,              {.ui = ~0} },
+-	{ MODKEY,                    XKB_KEY_comma,       focusmon,         {.i = WLR_DIRECTION_LEFT} },
+-	{ MODKEY,                    XKB_KEY_period,      focusmon,         {.i = WLR_DIRECTION_RIGHT} },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_comma,       tagmon,           {.i = WLR_DIRECTION_LEFT} },
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_period,      tagmon,           {.i = WLR_DIRECTION_RIGHT} },
+-	TAGKEYS(                     XKB_KEY_1,           0),
+-	TAGKEYS(                     XKB_KEY_2,           1),
+-	TAGKEYS(                     XKB_KEY_3,           2),
+-	TAGKEYS(                     XKB_KEY_4,           3),
+-	TAGKEYS(                     XKB_KEY_5,           4),
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_q,           spawn,            SHCMD("powermenu") },
+ 
+ 	/* Ctrl-Alt-Backspace and Ctrl-Alt-Fx used to be handled by X server */
+ 	{ WLR_MODIFIER_CTRL|WLR_MODIFIER_ALT,XKB_KEY_BackSpace, quit, {0} },

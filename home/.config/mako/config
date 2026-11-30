@@ -1,0 +1,12 @@
+font=IBM Plex Sans 11
+background-color=#171B20
+text-color=#EBE9E0
+border-size=0
+padding=12
+margin=12
+width=300
+default-timeout=3000
+max-visible=3
+anchor=top-right
+# Level bars (volume): the selection teal, dark enough for the text on it.
+progress-color=over #3B5459

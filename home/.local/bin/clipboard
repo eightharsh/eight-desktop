@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# The clipboard history in wmenu, with pinned entries first.
+#
+#   clipboard          pick an entry and copy it again (Super+V)
+#   clipboard manage   pin, unpin or delete an entry, or clear the history
+#                      (Super+Shift+V)
+#
+# The history is cliphist's (the last 200 entries, ~/.config/cliphist/config).
+# Pins are files in ~/.local/share/eight/clipboard/pins: the history's limit
+# and clearing it never touch them. Passwords copied by pass never reach the
+# history (home/.local/bin/wl-copy), so they cannot be pinned either.
+set -euo pipefail
+umask 077
+
+pins=${XDG_DATA_HOME:-$HOME/.local/share}/eight/clipboard/pins
+mode=${1:-pick}
+[[ $mode == pick || $mode == manage ]] || { printf 'Usage: clipboard [manage]\n' >&2; exit 2; }
+notify() { notify-send -a Clipboard -t 2500 "$@" 2>/dev/null || true; }
+
+# One line for a pin: its first line of text, or the kind and size of an image.
+pin_label() {
+    local file=$1 type
+    type=$(file -b --mime-type -- "$file")
+    if [[ $type == text/* || $type == inode/x-empty ]]; then
+        tr -s '[:space:]' ' ' <"$file" | cut -c 1-100
+    else
+        printf '[%s, %s]' "$type" "$(du -h --apparent-size -- "$file" | cut -f 1)"
+    fi
+}
+
+# The menu: "■ label" for each pin (newest first), then cliphist's lines
+# ("ID<tab>preview"). pin_files[i] is the file behind menu line i.
+lines=() pin_files=()
+mkdir -p -- "$pins"
+while IFS= read -r file; do
+    label=$(pin_label "$file")
+    line="■ $label"
+    # Two pins with the same label stay distinguishable.
+    for existing in "${lines[@]}"; do
+        if [[ $existing == "$line" ]]; then line="$line (${file##*/})"; break; fi
+    done
+    lines+=("$line")
+    pin_files+=("$file")
+done < <(find "$pins" -maxdepth 1 -type f -name 'pin-*' | LC_ALL=C sort -r)
+npins=${#lines[@]}
+while IFS= read -r line; do lines+=("$line"); done < <(cliphist list)
+
+clear_line='Clear history (keeps pins)'
+if [[ $mode == manage ]]; then
+    choice=$( { printf '%s\n' "${lines[@]}"; printf '%s\n' "$clear_line"; } |
+        wmenu -i -l 12 -p 'Manage clipboard') || exit 0
+else
+    ((${#lines[@]})) || { notify 'Clipboard is empty'; exit 0; }
+    choice=$(printf '%s\n' "${lines[@]}" | wmenu -i -l 12 -p Clipboard) || exit 0
+fi
+[[ -n $choice ]] || exit 0
+
+if [[ $choice == "$clear_line" ]]; then
+    [[ $(printf '%s\n' No Yes | wmenu -i -p 'Clear the history? Pins stay') == Yes ]] || exit 0
+    cliphist wipe
+    notify 'Clipboard history cleared' 'Pinned entries were kept.'
+    exit 0
+fi
+
+# Which menu line was picked: a pin (index below npins) or a history entry.
+index=-1
+for i in "${!lines[@]}"; do
+    if [[ ${lines[i]} == "$choice" ]]; then index=$i; break; fi
+done
+((index >= 0)) || exit 0
+pin=
+if ((index < npins)); then pin=${pin_files[index]}; fi
+
+copy() {
+    if [[ -n $pin ]]; then wl-copy <"$pin"; else printf '%s\n' "$choice" | cliphist decode | wl-copy; fi
+}
+
+if [[ $mode == pick ]]; then
+    copy
+    exit 0
+fi
+
+if [[ -n $pin ]]; then
+    action=$(printf '%s\n' Copy Unpin | wmenu -i -p 'Pinned entry') || exit 0
+else
+    action=$(printf '%s\n' Copy Pin Delete | wmenu -i -p 'History entry') || exit 0
+fi
+case $action in
+    Copy) copy ;;
+    Pin)
+        new=$pins/pin-$(date +%Y%m%d-%H%M%S)-$$
+        printf '%s\n' "$choice" | cliphist decode >"$new"
+        notify 'Pinned' "$(pin_label "$new")"
+        ;;
+    Unpin)
+        rm -f -- "$pin"
+        notify 'Unpinned' "${choice#■ }"
+        ;;
+    Delete)
+        printf '%s\n' "$choice" | cliphist delete
+        notify 'Deleted from the history'
+        ;;
+esac

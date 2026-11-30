@@ -1,0 +1,70 @@
+While an X11 window is resized with Alt + right button, only a box in the
+raised colour follows the pointer; the window gets its new size once, on
+release. nsxiv postpones its redraw while it is resized, so resizing on
+every motion showed its old image tiled across the window as flicker.
+Wayland windows still resize live. Written for Eight.
+
+diff --git a/config.def.h b/config.def.h
+index 67d4c07..791e9f7 100644
+--- a/config.def.h
++++ b/config.def.h
+@@ -14,6 +14,8 @@ static const unsigned int snap             = 32; /* snap pixel */
+ static const float rootcolor[]             = COLOR(EIGHT_ROOT);
+ static const float bordercolor[]           = COLOR(EIGHT_BORDER);
+ static const float focuscolor[]            = COLOR(EIGHT_FOCUS);
++/* Fills an X11 window's new area while it is resized */
++static const float resizecolor[]           = COLOR(EIGHT_RESIZE);
+ static const float urgentcolor[]           = COLOR(EIGHT_URGENT);
+ /* This conforms to the xdg-protocol. Set the alpha to zero to restore the old behavior */
+ static const float fullscreen_bg[]         = {0.0f, 0.0f, 0.0f, 1.0f}; /* You can also use glsl colors */
+diff --git a/dwl.c b/dwl.c
+index 61d40ea..8d6a5ff 100644
+--- a/dwl.c
++++ b/dwl.c
+@@ -121,6 +121,7 @@ typedef struct {
+ 	Monitor *mon;
+ 	struct wlr_scene_tree *scene;
+ 	struct wlr_scene_rect *border[4]; /* top, bottom, left, right */
++	struct wlr_scene_rect *resize_fill; /* X11 interactive resize, see resize() */
+ 	struct wlr_scene_tree *scene_surface;
+ 	struct wl_list link;
+ 	struct wl_list flink;
+@@ -731,7 +732,16 @@ buttonpress(struct wl_listener *listener, void *data)
+ 	case WL_POINTER_BUTTON_STATE_RELEASED:
+ 		/* If you released any buttons, we exit interactive move/resize mode. */
+ 		if (!locked && cursor_mode != CurNormal && cursor_mode != CurPressed) {
++			int resizing = cursor_mode == CurResize;
+ 			cursor_mode = CurNormal;
++			/* Send an X11 client the size it was dragged to (see resize()) */
++			if (resizing && grabc && client_is_x11(grabc)) {
++				if (grabc->resize_fill) {
++					wlr_scene_node_destroy(&grabc->resize_fill->node);
++					grabc->resize_fill = NULL;
++				}
++				resize(grabc, grabc->geom, 1);
++			}
+ 			/* Update the cursor */
+ 			wlr_seat_pointer_clear_focus(seat);
+ 			motionnotify(0, NULL, 0, 0, 0, 0);
+@@ -2434,7 +2444,20 @@ resize(Client *c, struct wlr_box geo, int interact)
+ 	wlr_scene_node_set_position(&c->border[2]->node, 0, c->bw);
+ 	wlr_scene_node_set_position(&c->border[3]->node, c->geom.width - c->bw, c->bw);
+ 
+-	client_set_size(c, c->geom.width - 2 * c->bw, c->geom.height - 2 * c->bw);
++	/* X11 clients such as nsxiv repaint late while their size changes, so
++	 * during an interactive resize a raised box behind the old contents shows
++	 * the new size, and the client gets that size when the button is released. */
++	if (cursor_mode == CurResize && c == grabc && client_is_x11(c)) {
++		if (!c->resize_fill) {
++			c->resize_fill = wlr_scene_rect_create(c->scene, 0, 0, resizecolor);
++			wlr_scene_node_lower_to_bottom(&c->resize_fill->node);
++		}
++		wlr_scene_node_set_position(&c->resize_fill->node, c->bw, c->bw);
++		wlr_scene_rect_set_size(c->resize_fill,
++				c->geom.width - 2 * c->bw, c->geom.height - 2 * c->bw);
++	} else {
++		client_set_size(c, c->geom.width - 2 * c->bw, c->geom.height - 2 * c->bw);
++	}
+ 	client_get_clip(c, &clip);
+ 	wlr_scene_subsurface_tree_set_clip(&c->scene_surface->node, &clip);
+ }

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Eight nsxiv status bar for an image: name, size in pixels, file size.
+exec 2>/dev/null
+printf '%s  %s×%s  %s\n' "${1##*/}" "$2" "$3" "$(du -Hh -- "$4" | cut -f 1)"

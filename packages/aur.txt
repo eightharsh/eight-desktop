@@ -1,0 +1,7 @@
+# AUR packages, installed by `install.sh --stage aur` (also last in `all`):
+# paru is built from its AUR repo (its PKGBUILD is shown first), then paru
+# installs the rest without review (SkipReview in paru.conf; see the 2026-06-12
+# Arch News notice on malicious AUR packages before adding more). verify.sh
+# checks that they are installed.
+paru
+helium-browser-bin

@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -eu
+umask 077
+usage() {
+    printf 'Usage: capture screen|full|region\n'
+}
+
+case ${1:-} in -h|--help) usage; exit 0 ;; esac
+[[ -n ${WAYLAND_DISPLAY:-} ]] || { echo 'Run this in a Wayland session.' >&2; exit 1; }
+case ${1:-} in
+    screen|full|region) directory=PICTURES; fallback=Pictures; folder=Screenshots; extension=png ;;
+    *) usage >&2; exit 2 ;;
+esac
+base=$(xdg-user-dir "$directory" 2>/dev/null || true)
+if [[ $base != /* || $base == "$HOME" ]]; then base="$HOME/$fallback"; fi
+dest="$base/$folder"
+mkdir -p -- "$dest"
+work=$(mktemp -d "$dest/.capture.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+output="$work/capture.$extension"
+
+case $1 in
+    screen|full) grim "$output" ;;
+    region)
+        geometry=$(slurp </dev/null) || exit 0
+        [[ -n $geometry ]] || exit 0
+        grim -g "$geometry" "$output"
+        ;;
+esac
+
+test -s "$output"
+for ((index=1; ; index++)); do
+    printf -v name '%03d.%s' "$index" "$extension"
+    if ln -T -- "$output" "$dest/$name" 2>/dev/null; then
+        printf '%s\n' "$dest/$name"
+        break
+    fi
+    [[ -e $dest/$name || -L $dest/$name ]] || exit 1
+done
+
+if [[ $extension == png ]]; then
+    saved="$dest/$name"
+    if ! wl-copy --type image/png < "$saved"; then
+        printf 'Screenshot saved, but copying to the clipboard failed.\n' >&2
+    fi
+    if command -v notify-send >/dev/null; then
+        notify-send -i "$saved" "Screenshot saved" "$name" || true
+    fi
+fi

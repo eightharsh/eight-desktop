@@ -1,0 +1,6 @@
+Betterfox user.js by yokoffing, MIT License (LICENSE here).
+https://github.com/yokoffing/Betterfox
+version 154, commit 067172a4b0dc90e78e5b8b94d9abfe6430c6a7be (2026-09-06)
+
+Pinned on purpose: nothing downloads it at install time. To update, run
+tools/update-betterfox.sh, which shows the difference and asks first.

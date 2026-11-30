@@ -1,0 +1,7 @@
+# NVIDIA graphics, open kernel modules (Turing, GTX 16 / RTX 20 and newer;
+# older cards need a legacy driver instead). Modules for both kernels.
+# wlroots compositors such as dwl work on NVIDIA but are less tested there.
+nvidia-open
+nvidia-open-lts
+nvidia-utils
+libva-nvidia-driver

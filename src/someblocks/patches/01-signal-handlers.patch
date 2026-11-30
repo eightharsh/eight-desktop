@@ -1,0 +1,32 @@
+Declare the signal handlers with their int parameter (void termhandler(int
+signum)), which C23 compilers such as GCC 15 require; upstream declares them
+without one.
+
+diff --git a/someblocks.c b/someblocks.c
+index f149896..91de9d1 100644
+--- a/someblocks.c
++++ b/someblocks.c
+@@ -34,7 +34,7 @@ void setupsignals();
+ void sighandler(int signum);
+ int getstatus(char *str, char *last);
+ void statusloop();
+-void termhandler();
++void termhandler(int signum);
+ void pstdout();
+ void psomebar();
+ static void (*writestatus) () = psomebar;
+@@ -178,12 +178,12 @@ void sighandler(int signum)
+ 	writestatus();
+ }
+ 
+-void termhandler()
++void termhandler(int signum)
+ {
+ 	statusContinue = 0;
+ }
+ 
+-void sigpipehandler()
++void sigpipehandler(int signum)
+ {
+ 	close(somebarFd);
+ 	somebarFd = -1;

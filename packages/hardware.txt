@@ -1,0 +1,7 @@
+mesa
+# VA-API check (vainfo); the vendor driver comes from packages/vendor
+libva-utils
+# Disk health for the NVMe and data drive
+smartmontools
+# Firmware updates from LVFS over HTTPS (fwupd-refresh.timer)
+fwupd

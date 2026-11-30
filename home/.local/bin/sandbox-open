@@ -1,0 +1,33 @@
+#!/bin/bash
+# Open a file with its default application inside `sandbox` (PCManFM's
+# "Open in Sandbox" action). Terminal programs such as Neovim open in foot;
+# nsxiv, which is X11-only, gets the X11 display.
+set -euo pipefail
+
+file=${1:?Usage: sandbox-open FILE}
+mime=$(xdg-mime query filetype "$file")
+desktop=$(xdg-mime query default "$mime")
+entry=
+for dir in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" /usr/local/share/applications /usr/share/applications; do
+    if [[ -n $desktop && -r $dir/$desktop ]]; then entry=$dir/$desktop; break; fi
+done
+if [[ -z $entry ]]; then
+    notify-send -a Eight -u critical -- 'Open in Sandbox' "No application opens $mime."
+    exit 1
+fi
+
+# The program and fixed options from Exec=, without field codes such as %U.
+exec_line=$(sed -n 's/^Exec=//p' "$entry" | head -n 1)
+read -r -a command <<<"$exec_line"
+words=()
+for word in "${command[@]}"; do
+    case $word in %[fFuUdDnNickvm]) ;; *) words+=("$word") ;; esac
+done
+words[0]=${words[0]##*/}   # run by name, from /usr/bin inside the sandbox
+
+options=()
+if [[ ${words[0]} == nsxiv ]]; then options+=(--x11); fi
+if grep -qx 'Terminal=true' "$entry"; then
+    exec foot -- sandbox "${options[@]}" "${words[@]}" "$file"
+fi
+exec sandbox "${options[@]}" "${words[@]}" "$file"

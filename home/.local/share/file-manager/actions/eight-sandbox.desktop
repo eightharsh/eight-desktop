@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Action
+Name=Open in Sandbox
+Tooltip=Open with the default application without access to your files or the network
+Icon=security-high
+Profiles=file;
+
+[X-Action-Profile file]
+MimeTypes=all/allfiles;
+SelectionCount==1
+Exec=sandbox-open %f

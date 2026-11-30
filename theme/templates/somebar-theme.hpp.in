@@ -1,0 +1,11 @@
+// Eight's font, colours and spacing for somebar, written by tools/patches
+// theme from theme/theme.toml. Change them there, not here.
+#pragma once
+#define EIGHT_PADDING_X      ${bar_padding_x}
+#define EIGHT_PADDING_Y      ${bar_padding_y}
+#define EIGHT_FONT           "${mono_font} ${bar_font_size}"
+#define EIGHT_TEXT           ${text_rgb}
+#define EIGHT_BACKGROUND     ${workspace_rgb}
+#define EIGHT_EMPTY          ${secondary_rgb}
+#define EIGHT_SELECTION_TEXT ${selection_text_rgb}
+#define EIGHT_SELECTION      ${selection_rgb}

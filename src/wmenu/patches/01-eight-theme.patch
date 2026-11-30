@@ -1,0 +1,72 @@
+Eight's font, colours and spacing. They become names (EIGHT_FONT,
+EIGHT_NORMAL_BG and so on) defined in the new file eight-theme.h, which
+tools/patches theme writes from theme/theme.toml. The menu's height and side
+padding follow the bar's ([bar] padding_y and padding_x).
+
+diff --git a/eight-theme.h b/eight-theme.h
+new file mode 100644
+index 0000000..9b60ff8
+--- /dev/null
++++ b/eight-theme.h
+@@ -0,0 +1,11 @@
++/* Eight's font, colours and spacing for wmenu, written by tools/patches
++ * theme from theme/theme.toml. Change them there, not here. */
++#define EIGHT_FONT         "IBM Plex Mono 10"
++#define EIGHT_NORMAL_BG    0x171b20ff
++#define EIGHT_NORMAL_FG    0xebe9e0ff
++#define EIGHT_PROMPT_BG    0x171b20ff
++#define EIGHT_PROMPT_FG    0xa6b1bbff
++#define EIGHT_SELECTION_BG 0x3b5459ff
++#define EIGHT_SELECTION_FG 0xebf5f5ff
++#define EIGHT_PADDING_X    8
++#define EIGHT_PADDING_Y    3
+diff --git a/menu.c b/menu.c
+index 207d71c..9bf600b 100644
+--- a/menu.c
++++ b/menu.c
+@@ -17,6 +17,7 @@
+ #include <xkbcommon/xkbcommon.h>
+ 
+ #include "menu.h"
++#include "eight-theme.h"
+ 
+ #include "pango.h"
+ #include "render.h"
+@@ -26,13 +27,15 @@
+ struct menu *menu_create(menu_callback callback) {
+ 	struct menu *menu = calloc(1, sizeof(struct menu));
+ 	menu->strncmp = strncmp;
+-	menu->font = "monospace 10";
+-	menu->normalbg = 0x222222ff;
+-	menu->normalfg = 0xbbbbbbff;
+-	menu->promptbg = 0x005577ff;
+-	menu->promptfg = 0xeeeeeeff;
+-	menu->selectionbg = 0x005577ff;
+-	menu->selectionfg = 0xeeeeeeff;
++	/* From eight-theme.h, generated from theme/theme.toml: change them
++	 * there and run tools/patches theme. */
++	menu->font = EIGHT_FONT;
++	menu->normalbg = EIGHT_NORMAL_BG;
++	menu->normalfg = EIGHT_NORMAL_FG;
++	menu->promptbg = EIGHT_PROMPT_BG;
++	menu->promptfg = EIGHT_PROMPT_FG;
++	menu->selectionbg = EIGHT_SELECTION_BG;
++	menu->selectionfg = EIGHT_SELECTION_FG;
+ 	menu->callback = callback;
+ 	menu->test_surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
+ 	menu->test_cairo = cairo_create(menu->test_surface);
+@@ -157,12 +160,12 @@ void menu_getopts(struct menu *menu, int argc, char *argv[]) {
+ 	}
+ 
+ 	int height = get_font_height(menu->font);
+-	menu->line_height = height + 2;
++	menu->line_height = height + 2 * EIGHT_PADDING_Y;
+ 	menu->height = menu->line_height;
+ 	if (menu->lines > 0) {
+ 		menu->height += menu->height * menu->lines;
+ 	}
+-	menu->padding = height / 2;
++	menu->padding = EIGHT_PADDING_X;
+ }
+ 
+ // Add an item to the menu.

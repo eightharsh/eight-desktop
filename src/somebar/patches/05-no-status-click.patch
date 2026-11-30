@@ -1,0 +1,27 @@
+Right-clicking the status text (date, volume, network) no longer opens a
+terminal: the bar runs nothing on clicks. Upstream's only button binding
+was that right click; the list is now an empty std::array, because an
+empty plain array is not standard C++. Written for Eight.
+
+diff --git a/src/config.def.hpp b/src/config.def.hpp
+index 8bb52ca..4ccd21d 100644
+--- a/src/config.def.hpp
++++ b/src/config.def.hpp
+@@ -8,6 +8,7 @@ constexpr bool topbar = true;
+ 
+ // The values are in eight-theme.hpp, generated from theme/theme.toml:
+ // change them there and run tools/patches theme.
++#include <array>
+ #include "eight-theme.hpp"
+ 
+ constexpr int paddingX = EIGHT_PADDING_X;
+@@ -25,6 +26,6 @@ static std::vector<std::string> tagNames = {
+ 	"1", "2", "3", "4", "5",
+ };
+ 
+-constexpr Button buttons[] = {
+-	{ ClkStatusText,   BTN_RIGHT,  spawn,      {.v = termcmd} },
+-};
++// No clicks on the bar run anything: upstream's right click on the status
++// text opened a terminal. (Clicks on the tags are handled in bar.cpp.)
++constexpr std::array<Button, 0> buttons{};

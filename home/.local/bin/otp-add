@@ -1,0 +1,18 @@
+#!/bin/sh
+# Add a two-factor (TOTP) account from a QR code on screen: select the code
+# with the mouse; it is read with zbarimg and stored with pass-otp as
+# otp/NAME, encrypted like every password.
+#
+#   otp-add NAME          e.g. otp-add github
+set -eu
+
+[ $# -eq 1 ] || { printf '%s\n' 'Usage: otp-add NAME (the account, e.g. github)' >&2; exit 2; }
+printf '%s\n' 'Select the QR code on screen with the mouse...'
+uri=$(grim -g "$(slurp)" - | zbarimg -q --raw - | head -n 1) || true
+case $uri in
+    otpauth://*) ;;
+    *) printf '%s\n' 'No two-factor QR code was found there; nothing was added.' >&2; exit 1 ;;
+esac
+printf '%s\n' "$uri" | pass otp insert -- "otp/$1" >/dev/null
+printf 'Added otp/%s. Current code: %s\n' "$1" "$(pass otp code -- "otp/$1")"
+printf '%s\n' 'Enter it on the website to finish turning two-factor on.'

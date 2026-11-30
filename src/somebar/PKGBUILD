@@ -1,0 +1,33 @@
+pkgname=eight-somebar
+pkgver=1.0.3
+pkgrel=11
+pkgdesc='Upstream somebar built from source for Eight'
+arch=('x86_64')
+url='https://sr.ht/~raphi/somebar/'
+license=('MIT')
+depends=('glibc' 'libgcc' 'libstdc++' 'cairo' 'pango' 'wayland')
+makedepends=('meson' 'ninja' 'wayland-protocols')
+provides=("somebar=$pkgver")
+conflicts=('somebar')
+
+# The code is this folder, with the changes in patches/ already made. makepkg
+# builds a copy: ./setup runs it with BUILDDIR outside this folder.
+prepare() {
+  case $srcdir/ in "$startdir"/*) echo "Build with ./setup (or BUILDDIR outside $startdir)." >&2; return 1 ;; esac
+  rm -rf "$srcdir/somebar"
+  mkdir -p "$srcdir/somebar"
+  tar -C "$startdir" --exclude=./PKGBUILD --exclude=./patches -cf - . | tar -C "$srcdir/somebar" -xf -
+}
+
+build() {
+  cd somebar
+  cp src/config.def.hpp src/config.hpp
+  meson setup build --prefix=/usr --sysconfdir=/etc --buildtype=release --wrap-mode=nodownload
+  meson compile -C build
+}
+
+package() {
+  cd somebar
+  DESTDIR="$pkgdir" meson install -C build --no-rebuild
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

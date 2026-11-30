@@ -1,0 +1,6 @@
+/* Eight for Vimium C: link hints, typed letters and the status bar.
+   Saved as Vimium C's custom CSS by ./setup. */
+.LH { background: $raised !important; border: 1px solid $focus !important; border-radius: 0 !important; color: $text !important; box-shadow: none !important; font-family: "$mono_font", monospace !important; }
+.MC, .MH { color: $focus !important; }
+.HUD { color: $text !important; font-family: "$desktop_font", sans-serif !important; }
+.HUD:after { background: $raised !important; border: 1px solid $separator !important; border-radius: 0 !important; }

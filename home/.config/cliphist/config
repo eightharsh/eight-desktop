@@ -1,0 +1,4 @@
+# Eight: the clipboard history keeps the last 200 entries; older ones are
+# dropped as new ones arrive. Pinned entries (clipboard manage) are kept
+# separately and never dropped.
+max-items 200

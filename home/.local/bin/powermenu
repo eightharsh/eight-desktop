@@ -1,0 +1,16 @@
+#!/bin/sh
+# Lock, suspend, log out, reboot or shut down from wmenu. Leaving the session
+# asks for confirmation; suspend locks first through swayidle.
+set -eu
+
+choice=$(printf '%s\n' Lock Suspend 'Log out' Reboot 'Shut down' | wmenu -i -l 5 -p Power) || exit 0
+confirm() {
+    [ "$(printf '%s\n' No Yes | wmenu -i -p "$1?")" = Yes ]
+}
+case $choice in
+    Lock) exec voidlock ;;
+    Suspend) exec systemctl suspend ;;
+    'Log out') confirm 'Log out' && exec pkill -TERM -x -u "$(id -u)" dwl ;;
+    Reboot) confirm Reboot && exec systemctl reboot ;;
+    'Shut down') confirm 'Shut down' && exec systemctl poweroff ;;
+esac

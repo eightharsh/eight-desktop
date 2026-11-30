@@ -1,0 +1,26 @@
+New floating Wayland windows open centred over their parent window, or on
+the monitor when they have none, instead of at the top-left corner. X11
+windows keep the position they ask for. Written for Eight.
+
+diff --git a/dwl.c b/dwl.c
+index 5ae5180..ca54fa5 100644
+--- a/dwl.c
++++ b/dwl.c
+@@ -1933,6 +1933,17 @@ mapnotify(struct wl_listener *listener, void *data)
+ 	} else {
+ 		applyrules(c);
+ 	}
++	/* Wayland clients cannot choose a position, so new floating windows would
++	 * open at the corner; center dialogs over their parent and others on the
++	 * monitor. X11 clients keep the position they request. */
++	if (c->mon && c->isfloating && c->type == XDGShell) {
++		struct wlr_box area = p && p->mon == c->mon ? p->geom : c->mon->w;
++		struct wlr_box geometry = c->geom;
++		geometry.x = area.x + (area.width - geometry.width) / 2;
++		geometry.y = area.y + (area.height - geometry.height) / 2;
++		resize(c, geometry, 0);
++		arrange(c->mon);
++	}
+ 	printstatus();
+ 
+ unset_fullscreen:

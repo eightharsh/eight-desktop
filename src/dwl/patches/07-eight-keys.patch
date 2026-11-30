@@ -1,0 +1,50 @@
+Eight's shortcuts. Print, Shift+Print and Ctrl+Print: screenshot, screenshot
+of an area, screen recording. Alt+Shift with B browser, F files, Z Zed, L
+lock, W wallpaper, V clipboard history, A audio output, M mixer, E emoji, D
+drives, X power menu, P colour picker and / these keys. The volume,
+microphone and media keys, with Alt+F10-F12 for keyboards without them.
+home/.local/bin/keys lists the same shortcuts: keep the two in step.
+
+diff --git a/config.def.h b/config.def.h
+index 791e9f7..7cd3b92 100644
+--- a/config.def.h
++++ b/config.def.h
+@@ -129,7 +129,38 @@ static const char *menucmd[] = { "wmenu-run", "-i", NULL };
+ static const Key keys[] = {
+ 	/* modifier                  key                  function          argument */
+ 	{ MODKEY,                    XKB_KEY_p,           spawn,            {.v = menucmd} },
++	{ 0,                         XKB_KEY_Print,       spawn, SHCMD("\"$HOME/.local/bin/capture\" screen") },
++	{ WLR_MODIFIER_SHIFT,        XKB_KEY_Print,       spawn, SHCMD("\"$HOME/.local/bin/capture\" region") },
++	{ WLR_MODIFIER_CTRL,         XKB_KEY_Print,       spawn, SHCMD("\"$HOME/.local/bin/record\"") },
+ 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Return,      spawn,            {.v = termcmd} },
++	/* Eight applications */
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_b,           spawn,            SHCMD("gtk-launch librewolf") },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_f,           spawn,            SHCMD("pcmanfm") },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_z,           spawn,            SHCMD("zeditor") },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_l,           spawn,            SHCMD("voidlock") },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_w,           spawn,            SHCMD("wallpaper") },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_v,           spawn,            SHCMD("clipboard") },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_a,           spawn,            SHCMD("audioswitch") },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_m,           spawn,            SHCMD("pavucontrol") },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_e,           spawn,            SHCMD("emoji") },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_d,           spawn,            SHCMD("drives") },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_x,           spawn,            SHCMD("powermenu") },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_p,           spawn,            SHCMD("colorpick") },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_question,    spawn,            SHCMD("keys") },
++	/* Volume and media keys; Alt+F10-F12 for keyboards without them. volume
++	 * shows the level and refreshes the bar's volume block. */
++	{ 0, XKB_KEY_XF86AudioRaiseVolume, spawn, SHCMD("volume up") },
++	{ 0, XKB_KEY_XF86AudioLowerVolume, spawn, SHCMD("volume down") },
++	{ 0, XKB_KEY_XF86AudioMute,        spawn, SHCMD("volume mute") },
++	{ 0, XKB_KEY_XF86AudioMicMute,     spawn, SHCMD("volume mic") },
++	{ 0, XKB_KEY_XF86AudioPlay,        spawn, SHCMD("playerctl play-pause") },
++	{ 0, XKB_KEY_XF86AudioPause,       spawn, SHCMD("playerctl play-pause") },
++	{ 0, XKB_KEY_XF86AudioNext,        spawn, SHCMD("playerctl next") },
++	{ 0, XKB_KEY_XF86AudioPrev,        spawn, SHCMD("playerctl previous") },
++	{ 0, XKB_KEY_XF86AudioStop,        spawn, SHCMD("playerctl stop") },
++	{ MODKEY, XKB_KEY_F10, spawn, SHCMD("volume mute") },
++	{ MODKEY, XKB_KEY_F11, spawn, SHCMD("volume down") },
++	{ MODKEY, XKB_KEY_F12, spawn, SHCMD("volume up") },
+ 	{ MODKEY,                    XKB_KEY_j,           focusstack,       {.i = +1} },
+ 	{ MODKEY,                    XKB_KEY_k,           focusstack,       {.i = -1} },
+ 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_j,           movestack,        {.i = +1} },

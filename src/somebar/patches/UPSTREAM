@@ -1,0 +1,9 @@
+# Where the original somebar comes from; tools/patches reads this file.
+# version: the release this code is (src/somebar = this release + the patches here).
+# track: "tags" (new releases are tags matching tag) or "commit" (the newest commit).
+version=1.0.3
+track=tags
+git=https://git.sr.ht/~raphi/somebar
+tag={version}
+archive=https://git.sr.ht/~raphi/somebar/archive/{version}.tar.gz
+sha256=54c958aff5112c469958b85203ec0b8cea43620f687efad7b961adc28ea1059f

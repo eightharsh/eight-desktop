@@ -1,0 +1,52 @@
+# Official Arch package.
+zsh
+# Suggestions from history as you type, and colored commands (.zshrc)
+zsh-autosuggestions
+zsh-syntax-highlighting
+# z: jump to a folder by part of its name (.zshrc)
+zoxide
+
+# Official Arch package (0.12, which home/.config/nvim/init.lua uses).
+neovim
+# Command-line search and inspection
+fzf
+ripgrep
+fd
+jq
+ncdu
+# System overview and file tree listing
+htop
+fastfetch
+tree
+# Neovim parsers beyond its own; Rust and shell keep regular syntax colors
+# because Arch ships these without highlight queries.
+tree-sitter-rust
+tree-sitter-bash
+
+# C and C++: clang with clangd, LLDB, Bear for compile_commands.json
+# (gcc, make, cmake, ninja and gdb come from base-devel and the build recipes)
+clang
+lldb
+bear
+cmake
+ninja
+gdb
+valgrind
+# Rust through rustup: stable toolchain and rust-analyzer are set up by the
+# config stage; home/.local/bin/rust-analyzer is the missing proxy.
+rustup
+
+# LaTeX: the practical TeX Live set, Biber for biblatex, texlab language server
+texlive-basic
+texlive-latex
+texlive-latexrecommended
+texlive-latexextra
+texlive-fontsrecommended
+texlive-bibtexextra
+texlive-mathscience
+texlive-binextra
+biber
+texlab
+
+# Zed editor; config/zed and the generated Eight theme
+zed

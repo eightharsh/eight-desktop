@@ -1,0 +1,16 @@
+#!/bin/sh
+# Session helpers that need the Wayland display: the polkit password prompt
+# for mounting drives, the clipboard history used by `clipboard`, and idle
+# locking with swayidle (~/.config/swayidle/config).
+
+if command -v lxqt-policykit-agent >/dev/null; then
+    lxqt-policykit-agent </dev/null &
+fi
+if command -v cliphist >/dev/null; then
+    wl-paste --type text --watch cliphist store </dev/null &
+    wl-paste --type image --watch cliphist store </dev/null &
+fi
+if command -v swayidle >/dev/null; then
+    swayidle -w </dev/null &
+fi
+wait

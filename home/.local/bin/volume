@@ -1,0 +1,48 @@
+#!/bin/sh
+# Volume of the default output (PipeWire), with a notification showing the
+# level: the volume keys run it, and from wmenu (Super+Space) it offers levels.
+#
+#   volume up | down      5% steps, at most 100%
+#   volume mute           mute or unmute the output
+#   volume mic            mute or unmute the microphone
+#   volume                choose a level or mute with wmenu
+set -eu
+
+sink=@DEFAULT_AUDIO_SINK@
+case ${1:-} in
+    up) wpctl set-mute "$sink" 0; wpctl set-volume -l 1 "$sink" 5%+ ;;
+    down) wpctl set-volume "$sink" 5%- ;;
+    mute) wpctl set-mute "$sink" toggle ;;
+    mic) wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle ;;
+    '')
+        choice=$(printf '%s\n' 'Mute or unmute' 100% 75% 50% 25% 10% | wmenu -i -l 6 -p Volume) || exit 0
+        case $choice in
+            'Mute or unmute') wpctl set-mute "$sink" toggle ;;
+            *%) wpctl set-mute "$sink" 0; wpctl set-volume "$sink" "${choice%\%}%" ;;
+            *) exit 0 ;;
+        esac
+        ;;
+    *) printf '%s\n' 'Usage: volume [up | down | mute | mic]' >&2; exit 2 ;;
+esac
+
+# The bar's volume block refreshes on signal 10, its microphone block on 12.
+if [ "${1:-}" = mic ]; then
+    pkill -RTMIN+12 -x someblocks 2>/dev/null || true
+else
+    pkill -RTMIN+10 -x someblocks 2>/dev/null || true
+fi
+
+# One notification, replaced on every change instead of stacking.
+if [ "${1:-}" = mic ]; then
+    state=$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@)
+    case $state in *MUTED*) text='Microphone muted' ;; *) text='Microphone on' ;; esac
+    value=
+else
+    state=$(wpctl get-volume "$sink")
+    level=$(printf '%s\n' "$state" | awk '{ printf "%d", $2 * 100 + 0.5 }')
+    case $state in *MUTED*) text="Muted ($level%)" ;; *) text="Volume $level%" ;; esac
+    value=$level
+fi
+id_file=${XDG_RUNTIME_DIR:-/tmp}/eight-volume-notification
+id=$(cat "$id_file" 2>/dev/null || echo 0)
+notify-send -a Volume -t 1500 -p -r "$id" ${value:+-h int:value:"$value"} -- "$text" >"$id_file" 2>/dev/null || true

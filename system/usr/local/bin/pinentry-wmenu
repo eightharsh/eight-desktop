@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""pinentry-wmenu: GnuPG's passphrase prompt as a wmenu bar (Eight).
+
+gpg-agent starts it and speaks the pinentry (Assuan) protocol on stdin and
+stdout. The passphrase is typed into `wmenu -P`, which hides it; questions
+(CONFIRM) are a two-item wmenu list. Without a Wayland display (a console
+login), it asks on the terminal gpg-agent names, with echo off.
+"""
+import os
+import subprocess
+import sys
+import termios
+
+CANCELLED = "ERR 83886179 Operation cancelled <Pinentry>"
+NOT_CONFIRMED = "ERR 83886194 Not confirmed <Pinentry>"
+
+
+def decode(text):
+    """Assuan arguments escape %, CR and LF as %XX."""
+    out, i = [], 0
+    while i < len(text):
+        if text[i] == "%" and len(text[i + 1:i + 3]) == 2:
+            try:
+                out.append(chr(int(text[i + 1:i + 3], 16)))
+                i += 3
+                continue
+            except ValueError:
+                pass
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
+def encode(text):
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def send(line):
+    sys.stdout.write(line + "\n")
+    sys.stdout.flush()
+
+
+class Prompt:
+    def __init__(self):
+        self.desc = self.prompt = self.error = self.repeat = self.repeat_error = ""
+        self.tty = None
+
+    def summary(self):
+        """One line for the bar: the error if any, then what is asked."""
+        desc = " ".join(self.desc.split())
+        # "...unlock the OpenPGP secret key: "Name <mail>" 255-bit EdDSA key..."
+        if '"' in desc:
+            who = desc.split('"')[1]
+            asked = f"Passphrase for {who}"
+        else:
+            asked = desc or self.prompt.rstrip(":") or "Passphrase"
+        return f"{self.error} · {asked}" if self.error else asked
+
+    def display(self):
+        if os.environ.get("WAYLAND_DISPLAY"):
+            return True
+        runtime = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+        if os.path.exists(os.path.join(runtime, "wayland-0")):
+            os.environ.setdefault("XDG_RUNTIME_DIR", runtime)
+            os.environ["WAYLAND_DISPLAY"] = "wayland-0"
+            return True
+        return False
+
+    def ask(self, text, hidden=True, items=()):
+        """The typed answer, or None if cancelled."""
+        if self.display():
+            command = ["wmenu", "-p", text] + (["-P"] if hidden else ["-i", "-l", str(len(items))])
+            result = subprocess.run(command, input="".join(f"{item}\n" for item in items),
+                                    stdout=subprocess.PIPE, text=True)
+            return result.stdout.rstrip("\n") if result.returncode == 0 else None
+        return self.ask_tty(text, hidden, items)
+
+    def ask_tty(self, text, hidden, items):
+        if not self.tty:
+            return None
+        with open(self.tty, "r+") as tty:
+            choices = f" [{'/'.join(items)}]" if items else ""
+            tty.write(f"{text}{choices}: ")
+            tty.flush()
+            old = termios.tcgetattr(tty)
+            if hidden:
+                new = termios.tcgetattr(tty)
+                new[3] &= ~termios.ECHO
+                termios.tcsetattr(tty, termios.TCSADRAIN, new)
+            try:
+                answer = tty.readline()
+            finally:
+                termios.tcsetattr(tty, termios.TCSADRAIN, old)
+                if hidden:
+                    tty.write("\n")
+            return answer.rstrip("\n") if answer else None
+
+    def getpin(self):
+        while True:
+            pin = self.ask(self.summary())
+            if pin is None:
+                return CANCELLED
+            if not self.repeat:
+                break
+            again = self.ask(f"{self.repeat.rstrip(':')} (again)")
+            if again is None:
+                return CANCELLED
+            if again == pin:
+                send("S PIN_REPEATED")
+                break
+            self.error = self.repeat_error or "The passphrases do not match"
+        self.error = ""
+        if pin:
+            send(f"D {encode(pin)}")
+        return "OK"
+
+    def confirm(self, one_button):
+        text = self.summary() if not self.error else self.error
+        if one_button:
+            self.ask(text, hidden=False, items=("OK",))
+            return "OK"
+        answer = self.ask(text, hidden=False, items=("Yes", "No"))
+        return "OK" if answer == "Yes" else (CANCELLED if answer is None else NOT_CONFIRMED)
+
+
+def main():
+    state = Prompt()
+    send("OK Pleased to meet you")
+    for raw in sys.stdin:
+        line = raw.rstrip("\n")
+        command, _, argument = line.partition(" ")
+        argument = decode(argument)
+        command = command.upper()
+        if command == "SETDESC":
+            state.desc = argument
+        elif command == "SETPROMPT":
+            state.prompt = argument
+        elif command == "SETERROR":
+            state.error = argument
+        elif command == "SETREPEAT":
+            state.repeat = argument or "Repeat"
+        elif command == "SETREPEATERROR":
+            state.repeat_error = argument
+        elif command == "OPTION":
+            name, _, value = argument.partition("=")
+            if name == "ttyname":
+                state.tty = value
+            elif name == "putenv" and "=" in value:
+                key, _, val = value.partition("=")
+                os.environ[key] = val
+        elif command == "GETINFO":
+            values = {"version": "1.0", "pid": str(os.getpid()), "flavor": "wmenu",
+                      "ttyinfo": f"{state.tty or '-'} - -"}
+            if argument in values:
+                send(f"D {values[argument]}")
+        elif command == "GETPIN":
+            send(state.getpin())
+            continue
+        elif command == "CONFIRM":
+            send(state.confirm("--one-button" in argument))
+            state.error = ""
+            continue
+        elif command == "MESSAGE":
+            send(state.confirm(True))
+            continue
+        elif command == "RESET":
+            state = Prompt()
+        elif command == "BYE":
+            send("OK closing connection")
+            return
+        # Every other setting (SETOK, SETTITLE, SETKEYINFO, SETQUALITYBAR...)
+        # changes nothing in a one-line bar.
+        send("OK")
+
+
+if __name__ == "__main__":
+    main()

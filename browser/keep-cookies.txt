@@ -1,0 +1,8 @@
+# Sites whose cookies and site data survive closing the browser: you stay
+# logged in to these. Every other site's cookies are cleared when the browser
+# closes. One address per line (https://example.com covers its subdomains);
+# run ./setup after editing.
+#
+# DuckDuckGo keeps its settings in site data, so it stays on the list.
+https://duckduckgo.com
+https://noai.duckduckgo.com

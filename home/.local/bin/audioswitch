@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Choose the default PipeWire audio output with wmenu."""
+
+import json
+import shutil
+import subprocess
+import sys
+
+
+def pactl(*args):
+    return subprocess.run(
+        ["pactl", *args], check=True, capture_output=True, text=True
+    ).stdout
+
+
+def main():
+    sinks = json.loads(pactl("-f", "json", "list", "sinks"))
+    if not sinks:
+        print("audioswitch: no audio outputs found", file=sys.stderr)
+        return 1
+
+    current = pactl("get-default-sink").strip()
+    choices = {}
+    for index, sink in enumerate(sinks, start=1):
+        name = sink["name"]
+        description = " ".join((sink.get("description") or name).split())
+        mark = "* " if name == current else ""
+        choices[f"{index}. {mark}{description}"] = name
+
+    result = subprocess.run(
+        ["wmenu", "-i", "-p", "Audio output"],
+        input="".join(f"{row}\n" for row in choices),
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    if result.returncode:
+        return 0 if result.returncode == 1 else 1
+    selected = choices.get(result.stdout.rstrip("\n"))
+    if selected is None or selected == current:
+        return 0
+
+    pactl("set-default-sink", selected)
+    if shutil.which("notify-send"):
+        subprocess.run(
+            ["notify-send", "-a", "Eight", "--", "Audio output changed",
+             result.stdout.rstrip("\n").split(". ", 1)[1]],
+            check=False,
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (subprocess.CalledProcessError, OSError, ValueError) as error:
+        detail = getattr(error, "stderr", None) or str(error)
+        print(f"audioswitch: {detail.strip()}", file=sys.stderr)
+        sys.exit(1)

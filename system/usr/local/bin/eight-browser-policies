@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Merge Eight's browser policies into each installed browser's own.
+
+    eight-browser-policies           write /etc/<browser>/policies/policies.json
+    eight-browser-policies --check   exit 1 if one is not current
+
+A policies.json in /etc/<browser>/policies replaces the one the browser ships
+(/usr/lib/<browser>/distribution/policies.json), so it must contain those
+policies too, and be merged again whenever the browser updates; a pacman hook
+(eight-browser-policies.hook) runs this after every LibreWolf or Firefox
+change. Firefox ships none, so it gets LibreWolf's privacy policies as its
+base. Eight's part is /etc/eight/browser-policies.json, written by
+./setup.
+"""
+import json
+import sys
+from pathlib import Path
+
+EIGHT = Path("/etc/eight/browser-policies.json")
+LIBREWOLF_BASE = Path("/usr/lib/librewolf/distribution/policies.json")
+BROWSERS = {
+    "librewolf": Path("/usr/lib/librewolf"),
+    "firefox": Path("/usr/lib/firefox"),
+}
+
+
+def base_for(name, install):
+    own = install / "distribution/policies.json"
+    source = own if own.is_file() else LIBREWOLF_BASE
+    if not source.is_file():
+        return {"policies": {}}
+    base = json.loads(source.read_text())
+    settings = base.get("policies", {}).get("ExtensionSettings", {}).get("*", {})
+    if source != own and "blocked_install_message" in settings:
+        settings["blocked_install_message"] = "Language packs are not installed in this setup."
+    return base
+
+
+def merged(name, install, additions):
+    base = base_for(name, install)
+    policies = base.setdefault("policies", {})
+    for key, value in additions.items():
+        if isinstance(value, dict) and isinstance(policies.get(key), dict) and key in ("ExtensionSettings", "3rdparty"):
+            policies[key] = {**policies[key], **value}
+        else:
+            policies[key] = value
+    return json.dumps(base, indent=4) + "\n"
+
+
+def main(check):
+    if not EIGHT.is_file():
+        print(f"{EIGHT} is missing; run ./setup.", file=sys.stderr)
+        return 1
+    additions = json.loads(EIGHT.read_text())
+    status = 0
+    for name, install in BROWSERS.items():
+        if not install.is_dir():
+            continue
+        target = Path(f"/etc/{name}/policies/policies.json")
+        text = merged(name, install, additions)
+        if target.is_file() and target.read_text() == text:
+            print(f"Already current: {target}")
+            continue
+        if check:
+            print(f"{target} is not current with {name} and Eight's policies.", file=sys.stderr)
+            status = 1
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_name(".policies.json.eight")
+        temporary.write_text(text)
+        temporary.chmod(0o644)
+        temporary.replace(target)
+        print(f"Merged: {target} ({name} restarts with it)")
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main("--check" in sys.argv[1:]))

@@ -1,0 +1,65 @@
+Alt+Shift+J and Alt+Shift+K move the focused window down and up the stack.
+Based on the movestack patch from dwl-patches (https://codeberg.org/dwl/dwl-
+patches/src/branch/main/patches/movestack).
+
+diff --git a/config.def.h b/config.def.h
+index 5641e2a..9c62f60 100644
+--- a/config.def.h
++++ b/config.def.h
+@@ -127,6 +127,8 @@ static const Key keys[] = {
+ 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Return,      spawn,            {.v = termcmd} },
+ 	{ MODKEY,                    XKB_KEY_j,           focusstack,       {.i = +1} },
+ 	{ MODKEY,                    XKB_KEY_k,           focusstack,       {.i = -1} },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_j,           movestack,        {.i = +1} },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_k,           movestack,        {.i = -1} },
+ 	{ MODKEY,                    XKB_KEY_i,           incnmaster,       {.i = +1} },
+ 	{ MODKEY,                    XKB_KEY_d,           incnmaster,       {.i = -1} },
+ 	{ MODKEY,                    XKB_KEY_h,           setmfact,         {.f = -0.05f} },
+diff --git a/dwl.c b/dwl.c
+index 4cfd0fd..5ae5180 100644
+--- a/dwl.c
++++ b/dwl.c
+@@ -321,6 +321,7 @@ static void locksession(struct wl_listener *listener, void *data);
+ static void mapnotify(struct wl_listener *listener, void *data);
+ static void maximizenotify(struct wl_listener *listener, void *data);
+ static void monocle(Monitor *m);
++static void movestack(const Arg *arg);
+ static void motionabsolute(struct wl_listener *listener, void *data);
+ static void motionnotify(uint32_t time, struct wlr_input_device *device, double sx,
+ 		double sy, double sx_unaccel, double sy_unaccel);
+@@ -1978,6 +1979,35 @@ monocle(Monitor *m)
+ 		wlr_scene_node_raise_to_top(&c->scene->node);
+ }
+ 
++/* Based on the dwl-patches movestack patch. Walk the list without
++ * treating its sentinel as a Client. */
++void
++movestack(const Arg *arg)
++{
++	Client *sel = focustop(selmon), *other;
++	struct wl_list *link;
++	const int forward = arg->i > 0;
++
++	if (!sel || sel->isfloating || sel->isfullscreen)
++		return;
++
++	link = &sel->link;
++	for (;;) {
++		link = forward ? link->next : link->prev;
++		if (link == &sel->link)
++			return;
++		if (link == &clients)
++			continue;
++		other = wl_container_of(link, other, link);
++		if (VISIBLEON(other, selmon) && !other->isfloating && !other->isfullscreen)
++			break;
++	}
++
++	wl_list_remove(&sel->link);
++	wl_list_insert(forward ? link : link->prev, &sel->link);
++	arrange(selmon);
++}
++
+ void
+ motionabsolute(struct wl_listener *listener, void *data)
+ {

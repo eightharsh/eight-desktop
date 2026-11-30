@@ -1,0 +1,17 @@
+The recording block checks only the first recorder: record lists one
+process per line, two when the screen is recorded with both sounds, and
+kill -0 given both as one argument failed, so the bar showed nothing.
+Written for Eight.
+
+diff --git a/blocks.h b/blocks.h
+index c5a289a..236dba4 100644
+--- a/blocks.h
++++ b/blocks.h
+@@ -1,6 +1,6 @@
+ static const Block blocks[] = {
+     /* Recording: while record runs, or paused (signal 11 from record) */
+-    {"", "r=\"$XDG_RUNTIME_DIR/eight-record\"; if [ -f \"$r/pid\" ] && kill -0 \"$(cat \"$r/pid\")\" 2>/dev/null; then echo \"● REC\"; elif [ -f \"$r/paused\" ]; then echo \"REC paused\"; fi", 5, 11},
++    {"", "r=\"$XDG_RUNTIME_DIR/eight-record\"; if [ -f \"$r/pid\" ] && kill -0 \"$(head -n 1 \"$r/pid\")\" 2>/dev/null; then echo \"● REC\"; elif [ -f \"$r/paused\" ]; then echo \"REC paused\"; fi", 5, 11},
+     /* Microphone: only when muted (signal 12 from volume mic); nothing without one */
+     {"", "wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q MUTED && echo \"Mic off\"", 5, 12},
+     /* Disk: only when / has less than 10% free */

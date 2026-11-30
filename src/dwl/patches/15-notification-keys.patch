@@ -1,0 +1,17 @@
+Super+N dismisses every notification on screen; Super+Shift+N brings back
+the last one dismissed or timed out (mako keeps a short history), for the
+ones that went by in their three seconds. Written for Eight.
+
+diff --git a/config.def.h b/config.def.h
+index 429b07c..4d42aa4 100644
+--- a/config.def.h
++++ b/config.def.h
+@@ -191,6 +191,8 @@ static const Key keys[] = {
+ 	/* System */
+ 	{ MODKEY,                      XKB_KEY_l,           spawn,            SHCMD("voidlock") },
+ 	{ MODKEY,                      XKB_KEY_x,           spawn,            SHCMD("powermenu") },
++	{ MODKEY,                      XKB_KEY_n,           spawn,            SHCMD("makoctl dismiss --all") },
++	{ MODKEY|WLR_MODIFIER_SHIFT,    XKB_KEY_n,           spawn,            SHCMD("makoctl restore") },
+ 	/* Keys a full-size keyboard has: Print, volume and media keys */
+ 	{ 0,                         XKB_KEY_Print,       spawn, SHCMD("\"$HOME/.local/bin/capture\" screen") },
+ 	{ WLR_MODIFIER_SHIFT,        XKB_KEY_Print,       spawn, SHCMD("\"$HOME/.local/bin/capture\" region") },

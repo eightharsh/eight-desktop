@@ -1,0 +1,17 @@
+Five tags instead of nine, as in dwl.
+
+diff --git a/src/config.def.hpp b/src/config.def.hpp
+index a893a2f..78fb41d 100644
+--- a/src/config.def.hpp
++++ b/src/config.def.hpp
+@@ -21,9 +21,7 @@ constexpr ColorScheme colorActive = {Color(EIGHT_SELECTION_TEXT), Color(EIGHT_SE
+ constexpr const char* termcmd[] = {"foot", nullptr};
+ 
+ static std::vector<std::string> tagNames = {
+-	"1", "2", "3",
+-	"4", "5", "6",
+-	"7", "8", "9",
++	"1", "2", "3", "4", "5",
+ };
+ 
+ constexpr Button buttons[] = {

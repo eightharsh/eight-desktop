@@ -1,0 +1,91 @@
+Alt+Shift+S makes the focused window sticky: it stays visible on every tag
+of its monitor, so a video or a chat follows you when you change tags; press
+it again to turn it off. From the sticky patch in dwl-patches
+(https://codeberg.org/dwl/dwl-patches/src/branch/main/patches/sticky), which
+has no key of its own.
+
+diff --git a/config.def.h b/config.def.h
+index 1597390..cfd9712 100644
+--- a/config.def.h
++++ b/config.def.h
+@@ -178,6 +178,7 @@ static const Key keys[] = {
+ 	{ MODKEY,                    XKB_KEY_space,       setlayout,        {0} },
+ 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_space,       togglefloating,   {0} },
+ 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_t,           togglealwaysontop, {0} },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_s,           togglesticky,     {0} },
+ 	{ MODKEY,                    XKB_KEY_e,           togglefullscreen, {0} },
+ 	{ MODKEY,                    XKB_KEY_0,           view,             {.ui = ~0} },
+ 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_0,           tag,              {.ui = ~0} },
+diff --git a/dwl.c b/dwl.c
+index 4d43658..cb3131f 100644
+--- a/dwl.c
++++ b/dwl.c
+@@ -80,7 +80,7 @@
+ 
+ /* macros */
+ #define CLEANMASK(mask)         (mask & ~WLR_MODIFIER_CAPS)
+-#define VISIBLEON(C, M)         ((M) && (C)->mon == (M) && ((C)->tags & (M)->tagset[(M)->seltags]))
++#define VISIBLEON(C, M)         ((M) && (C)->mon == (M) && (((C)->tags & (M)->tagset[(M)->seltags]) || C->issticky))
+ #define TAGMASK                 ((1u << TAGCOUNT) - 1)
+ #define LISTEN(E, L, H)         wl_signal_add((E), ((L)->notify = (H), (L)))
+ #define LISTEN_STATIC(E, H)     do { struct wl_listener *_l = ecalloc(1, sizeof(*_l)); _l->notify = (H); wl_signal_add((E), _l); } while (0)
+@@ -159,7 +159,7 @@ typedef struct {
+ #endif
+ 	unsigned int bw;
+ 	uint32_t tags;
+-	int isfloating, isurgent, isfullscreen, isalwaysontop;
++	int isfloating, isurgent, isfullscreen, isalwaysontop, issticky;
+ } Client;
+ 
+ typedef struct {
+@@ -346,6 +346,7 @@ static void setcursor(struct wl_listener *listener, void *data);
+ static void setcursorshape(struct wl_listener *listener, void *data);
+ static void setfloating(Client *c, int floating);
+ static void setfullscreen(Client *c, int fullscreen);
++static void setsticky(Client *c, int sticky);
+ static void setlayout(const Arg *arg);
+ static void setmfact(const Arg *arg);
+ static void setmon(Client *c, Monitor *m, uint32_t newtags);
+@@ -359,6 +360,7 @@ static void tagmon(const Arg *arg);
+ static void tile(Monitor *m);
+ static void togglealwaysontop(const Arg *arg);
+ static void togglefloating(const Arg *arg);
++static void togglesticky(const Arg *arg);
+ static void togglefullscreen(const Arg *arg);
+ static void toggletag(const Arg *arg);
+ static void toggleview(const Arg *arg);
+@@ -2616,6 +2618,17 @@ togglealwaysontop(const Arg *arg)
+ 	arrange(selmon);
+ }
+ 
++void
++setsticky(Client *c, int sticky)
++{
++	if(sticky && !c->issticky) {
++		c->issticky = 1;
++	} else if(!sticky && c->issticky) {
++		c->issticky = 0;
++		arrange(c->mon);
++	}
++}
++
+ void
+ setlayout(const Arg *arg)
+ {
+@@ -3021,6 +3034,16 @@ togglefullscreen(const Arg *arg)
+ 		setfullscreen(sel, !sel->isfullscreen);
+ }
+ 
++void
++togglesticky(const Arg *arg)
++{
++	Client *c = focustop(selmon);
++	if(!c)
++		return;
++
++	setsticky(c, !c->issticky);
++}
++
+ void
+ toggletag(const Arg *arg)
+ {

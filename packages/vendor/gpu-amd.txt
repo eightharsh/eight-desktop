@@ -1,0 +1,3 @@
+# AMD graphics: Vulkan (Zed); VA-API decoding comes with mesa; radeontop
+vulkan-radeon
+radeontop

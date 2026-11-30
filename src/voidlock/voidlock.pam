@@ -1,0 +1,4 @@
+#%PAM-1.0
+# voidlock checks the password like the login does.
+auth      include   system-auth
+account   include   system-auth

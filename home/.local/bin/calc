@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""A calculator in wmenu: type an expression, the result is copied.
+
+The menu stays open with the result in its prompt and earlier results
+listed: type the next calculation (`ans` is the last result), pick a result
+to copy it again, or press Escape to close. Numbers, + - * / // % ** and
+parentheses, and from math: sqrt, sin, cos, tan, log (natural), log10, log2,
+exp, abs, round, floor, ceil, factorial, pi, e, tau. Nothing else runs.
+"""
+import ast
+import math
+import operator
+import subprocess
+
+OPERATORS = {
+    ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+    ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod,
+    ast.Pow: operator.pow, ast.USub: operator.neg, ast.UAdd: operator.pos,
+}
+FUNCTIONS = {name: getattr(math, name) for name in (
+    "sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "log", "log10", "log2", "exp",
+    "floor", "ceil", "factorial", "radians", "degrees")}
+FUNCTIONS.update(abs=abs, round=round)
+CONSTANTS = {"pi": math.pi, "e": math.e, "tau": math.tau}
+
+
+def evaluate(node, names):
+    if isinstance(node, ast.Expression):
+        return evaluate(node.body, names)
+    if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+        return node.value
+    if isinstance(node, ast.Name) and node.id in names:
+        return names[node.id]
+    if isinstance(node, ast.BinOp) and type(node.op) in OPERATORS:
+        left, right = evaluate(node.left, names), evaluate(node.right, names)
+        if isinstance(node.op, ast.Pow) and abs(right) > 10000:
+            raise ValueError("exponent too large")
+        return OPERATORS[type(node.op)](left, right)
+    if isinstance(node, ast.UnaryOp) and type(node.op) in OPERATORS:
+        return OPERATORS[type(node.op)](evaluate(node.operand, names))
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in FUNCTIONS
+            and not node.keywords):
+        return FUNCTIONS[node.func.id](*(evaluate(arg, names) for arg in node.args))
+    raise ValueError("not a calculation")
+
+
+def show(value):
+    if isinstance(value, float) and value.is_integer() and abs(value) < 1e15:
+        value = int(value)
+    if isinstance(value, float):
+        return f"{value:.12g}"
+    try:
+        return str(value)
+    except ValueError:  # Python prints integers of at most 4300 digits
+        raise ValueError("result too long to show") from None
+
+
+def main():
+    results, prompt, answer = [], "Calculate", 0
+    while True:
+        picked = subprocess.run(["wmenu", "-p", prompt, "-l", str(min(len(results), 8))],
+                                input="".join(f"{r}\n" for r in results), stdout=subprocess.PIPE, text=True)
+        if picked.returncode != 0:
+            return
+        text = picked.stdout.strip()
+        if not text:
+            return
+        if text in results:  # an earlier result: copy it again
+            subprocess.run(["wl-copy", "--", text])
+            return
+        try:
+            value = evaluate(ast.parse(text.replace("^", "**"), mode="eval"), {**CONSTANTS, "ans": answer})
+            result = show(value)
+        except (SyntaxError, ValueError, TypeError, ArithmeticError, RecursionError) as error:
+            prompt = f"{text}: {error}"
+            continue
+        answer = value
+        subprocess.run(["wl-copy", "--", result])
+        results.insert(0, result)
+        prompt = f"{text} = {result} (copied)"
+
+
+if __name__ == "__main__":
+    main()

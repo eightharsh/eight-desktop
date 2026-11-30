@@ -1,0 +1,103 @@
+# Official desktop font
+ttf-ibm-plex
+# Console font (ter-v20n) for the LUKS prompt, the login and the TTYs
+terminus-font
+# Font fallback and color emoji
+noto-fonts
+noto-fonts-emoji
+
+# Build these from the corresponding Mac recipes and source archives.
+eight-dwl
+eight-foot
+eight-wmenu
+eight-somebar
+# Grey-folder overlay built over papirus-icon-theme
+eight-papirus-grey
+# voidlock, the Eight screen locker (src/voidlock)
+eight-voidlock
+
+# Icon theme; eight-papirus-grey recolors its folders
+papirus-icon-theme
+
+# Toolkit runtime and Qt platform-theme integration
+gtk4
+qt6ct
+qt6-wayland
+
+# Wayland wallpaper renderer
+swaybg
+
+# Screen capture
+grim
+slurp
+wf-recorder
+
+# Source-built Somebar status publisher
+eight-someblocks
+
+# Desktop applications
+pcmanfm
+mpv
+
+# Qt Widgets style (Kvantum KvGnomeDark, through qt6ct)
+kvantum
+
+# PDF viewer
+zathura
+zathura-pdf-mupdf
+# Web browser; Helium is in aur.txt
+librewolf
+# English spell checking in LibreWolf
+hunspell-en_us
+# Stream web video in mpv
+yt-dlp
+# X11 compatibility for programs such as nsxiv (dwl builds with XWayland)
+xorg-xwayland
+# Image viewer; X resources loaded by home/.local/bin/nsxiv
+nsxiv
+xorg-xrdb
+# Screen size for centering the floating wallpaper picker
+xorg-xrandr
+
+# Lets GLib apps open terminal programs such as Neovim in foot (xdg-terminals.list)
+xdg-terminal-exec
+# Archives: Xarchiver for pcmanfm's Compress and Extract here, with RAR support
+xarchiver
+unrar
+# Mousepad: a GTK3 text editor (Eight style scheme, settings in desktop-settings.tsv)
+mousepad
+# Mousepad's spell-check plugin
+gspell
+# Office documents, with an English spelling dictionary
+libreoffice-fresh
+hunspell-en_us
+
+# Idle: lock after 10 minutes and turn displays off after 15 (config/swayidle)
+swayidle
+wlopm
+# Media keys and the volume mixer; mpv-mpris lets playerctl control mpv
+playerctl
+pavucontrol
+mpv-mpris
+# bubblewrap: the on-demand sandbox (home/.local/bin/sandbox)
+bubblewrap
+# Emoji names for the emoji picker (home/.local/bin/emoji)
+unicode-emoji
+# Chinese, Japanese and Korean text
+noto-fonts-cjk
+# tldr pages: short command examples
+tealdeer
+
+# Passwords and two-factor codes: pass (GnuPG), its OTP extension, PassFF's
+# browser host, and zbar to read QR codes (otp-add, password, otp, pass-setup)
+pass
+pass-otp
+passff-host
+zbar
+
+# Used by Eight's commands, listed here rather than left to other packages'
+# dependencies: pactl (record, with sound), xdg-mime (default applications),
+# gpg (pass, pass-setup).
+libpulse
+xdg-utils
+gnupg

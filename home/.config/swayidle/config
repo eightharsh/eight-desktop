@@ -1,0 +1,9 @@
+# Eight idle handling (swayidle, started by dwl-services). Video players and
+# browsers playing fullscreen hold an idle inhibitor, which pauses these.
+# Lock after 10 minutes; a second locker is not started while one runs.
+timeout 600 'pgrep -x -u "$USER" voidlock >/dev/null || voidlock -f'
+# Turn the displays off after 15 minutes and back on at the first input.
+timeout 900 'wlopm --off "*"' resume 'wlopm --on "*"'
+# Lock before suspend and when logind asks (loginctl lock-session).
+before-sleep 'pgrep -x -u "$USER" voidlock >/dev/null || voidlock -f'
+lock 'pgrep -x -u "$USER" voidlock >/dev/null || voidlock -f'

@@ -1,0 +1,50 @@
+#!/bin/sh
+# Eight nsxiv actions: press Ctrl-x, then one of these keys. The images are
+# the marked thumbnails, or the current image, one path per line on stdin.
+#   c  copy the file paths        y  copy the image itself
+#   w  set as wallpaper           o  open the folder in PCManFM-Qt
+#   d  move to the trash
+
+[ "${NSXIV_USING_NULL:-}" = 1 ] && delim='\0' || delim='\n'
+notify() { notify-send -a Eight -- "$@" 2>/dev/null || :; }
+
+wallpaper_from() {
+    dir=${XDG_DATA_HOME:-$HOME/.local/share}/eight/wallpapers
+    src=$(realpath -- "$1") || return 1
+    ext=$(printf '%s' "${src##*.}" | tr 'A-Z' 'a-z')
+    case $ext in png|jpg|jpeg) ;; *) notify "Wallpaper not set" "Use a PNG or JPEG image."; return 1 ;; esac
+    if [ "${src%/*}" = "$dir" ]; then
+        name=${src##*/}
+    else
+        # Keep the folder's numbered names, such as 007.jpg.
+        last=$(ls -- "$dir" 2>/dev/null | sed -n 's/^\([0-9][0-9]*\)\..*/\1/p' | sort -n | tail -n 1)
+        name=$(printf '%03d.%s' "$(( ${last:-0} + 1 ))" "$ext")
+        mkdir -p -- "$dir" && cp -- "$src" "$dir/$name" || return 1
+    fi
+    wallpaper "$name" && notify "Wallpaper set" "$name"
+}
+
+case "$1" in
+c)
+    tr "$delim" '\n' | sed '/^$/d' | xargs -d '\n' realpath -- | wl-copy
+    notify "Copied path" ;;
+y)
+    file=$(tr "$delim" '\n' | head -n 1)
+    wl-copy < "$file" && notify "Copied image" "${file##*/}" ;;
+w)
+    file=$(tr "$delim" '\n' | head -n 1)
+    wallpaper_from "$file" ;;
+o)
+    file=$(tr "$delim" '\n' | head -n 1)
+    pcmanfm "$(dirname -- "$(realpath -- "$file")")" >/dev/null 2>&1 & ;;
+d)
+    moved=0 failed=0
+    while IFS= read -r file; do
+        [ -n "$file" ] || continue
+        if gio trash -- "$file" 2>/dev/null; then moved=$((moved + 1)); else failed=$((failed + 1)); fi
+    done <<EOT
+$(tr "$delim" '\n')
+EOT
+    if [ "$failed" -eq 0 ]; then notify "Moved to trash" "$moved image(s)"
+    else notify "Could not trash $failed image(s)" "Files outside your home folder cannot be trashed."; fi ;;
+esac

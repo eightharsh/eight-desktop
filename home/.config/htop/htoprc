@@ -1,0 +1,5 @@
+# Eight htop settings. htop rewrites its own file, so the installer only
+# merges these keys and keeps layout changes made in the interface.
+color_scheme=0
+highlight_base_name=1
+show_program_path=0

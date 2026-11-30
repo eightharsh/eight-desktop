@@ -1,0 +1,40 @@
+Eight's colours. dwl's four colours become names (EIGHT_ROOT, EIGHT_BORDER,
+EIGHT_FOCUS, EIGHT_URGENT) defined in the new file eight-theme.h, which
+tools/patches theme writes from theme/theme.toml. Change colours in
+theme/theme.toml, not in this patch.
+
+diff --git a/config.def.h b/config.def.h
+index 13c5322..b07a3fb 100644
+--- a/config.def.h
++++ b/config.def.h
+@@ -8,10 +8,13 @@ static const int sloppyfocus               = 1;  /* focus follows mouse */
+ static const int bypass_surface_visibility = 0;  /* 1 means idle inhibitors will disable idle tracking even if it's surface isn't visible  */
+ static const unsigned int borderpx         = 1;  /* border pixel of windows */
+ static const unsigned int snap             = 32; /* snap pixel */
+-static const float rootcolor[]             = COLOR(0x222222ff);
+-static const float bordercolor[]           = COLOR(0x444444ff);
+-static const float focuscolor[]            = COLOR(0x005577ff);
+-static const float urgentcolor[]           = COLOR(0xff0000ff);
++/* The colours are in eight-theme.h, generated from theme/theme.toml: change
++ * them there and run tools/patches theme. */
++#include "eight-theme.h"
++static const float rootcolor[]             = COLOR(EIGHT_ROOT);
++static const float bordercolor[]           = COLOR(EIGHT_BORDER);
++static const float focuscolor[]            = COLOR(EIGHT_FOCUS);
++static const float urgentcolor[]           = COLOR(EIGHT_URGENT);
+ /* This conforms to the xdg-protocol. Set the alpha to zero to restore the old behavior */
+ static const float fullscreen_bg[]         = {0.0f, 0.0f, 0.0f, 1.0f}; /* You can also use glsl colors */
+ 
+diff --git a/eight-theme.h b/eight-theme.h
+new file mode 100644
+index 0000000..4afe4f0
+--- /dev/null
++++ b/eight-theme.h
+@@ -0,0 +1,7 @@
++/* Eight's colours for dwl, written by tools/patches theme from
++ * theme/theme.toml. Change them there, not here. */
++#define EIGHT_ROOT   0x101316ff /* behind the windows (canvas) */
++#define EIGHT_BORDER 0x343a40ff /* window border (separator) */
++#define EIGHT_FOCUS  0x8ab3b2ff /* focused window's border (focus) */
++#define EIGHT_URGENT 0xf5978cff /* urgent window's border (error) */
++#define EIGHT_RESIZE 0x242b31ff /* X11 window's new area while resized (raised) */

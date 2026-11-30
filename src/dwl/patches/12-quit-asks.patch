@@ -1,0 +1,19 @@
+Alt+Shift+Q opens the power menu (Lock, Suspend, Log out, Reboot, Shut
+down; leaving asks Yes or No) instead of ending the session at once, so a
+slip of the fingers cannot close every window with unsaved work.
+Ctrl+Alt+Backspace still ends the session at once, as an emergency exit.
+Written for Eight.
+
+diff --git a/config.def.h b/config.def.h
+index d05d3b0..ab86eaf 100644
+--- a/config.def.h
++++ b/config.def.h
+@@ -191,7 +191,7 @@ static const Key keys[] = {
+ 	TAGKEYS(                     XKB_KEY_3,           2),
+ 	TAGKEYS(                     XKB_KEY_4,           3),
+ 	TAGKEYS(                     XKB_KEY_5,           4),
+-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_q,           quit,             {0} },
++	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_q,           spawn,            SHCMD("powermenu") },
+ 
+ 	/* Ctrl-Alt-Backspace and Ctrl-Alt-Fx used to be handled by X server */
+ 	{ WLR_MODIFIER_CTRL|WLR_MODIFIER_ALT,XKB_KEY_BackSpace, quit, {0} },

@@ -1,0 +1,54 @@
+Eight's settings: no window borders (windows sit edge to edge), five tags
+instead of nine (and their Alt+6-9 keys removed), a case-insensitive program
+menu (wmenu-run -i), and upstream's example Firefox rule removed.
+
+diff --git a/config.def.h b/config.def.h
+index b07a3fb..5641e2a 100644
+--- a/config.def.h
++++ b/config.def.h
+@@ -6,7 +6,7 @@
+ /* appearance */
+ static const int sloppyfocus               = 1;  /* focus follows mouse */
+ static const int bypass_surface_visibility = 0;  /* 1 means idle inhibitors will disable idle tracking even if it's surface isn't visible  */
+-static const unsigned int borderpx         = 1;  /* border pixel of windows */
++static const unsigned int borderpx         = 0;  /* border pixel of windows */
+ static const unsigned int snap             = 32; /* snap pixel */
+ /* The colours are in eight-theme.h, generated from theme/theme.toml: change
+  * them there and run tools/patches theme. */
+@@ -19,7 +19,7 @@ static const float urgentcolor[]           = COLOR(EIGHT_URGENT);
+ static const float fullscreen_bg[]         = {0.0f, 0.0f, 0.0f, 1.0f}; /* You can also use glsl colors */
+ 
+ /* tagging - TAGCOUNT must be no greater than 31 */
+-#define TAGCOUNT (9)
++#define TAGCOUNT (5)
+ 
+ /* logging */
+ static int log_level = WLR_ERROR;
+@@ -27,7 +27,6 @@ static int log_level = WLR_ERROR;
+ static const Rule rules[] = {
+ 	/* app_id             title       tags mask     isfloating   monitor */
+ 	{ "Gimp_EXAMPLE",     NULL,       0,            1,           -1 }, /* Start on currently visible tags floating, not tiled */
+-	{ "firefox_EXAMPLE",  NULL,       1 << 8,       0,           -1 }, /* Start on ONLY tag "9" */
+     /* default/example rule: can be changed but cannot be eliminated; at least one rule must exist */
+ };
+ 
+@@ -120,7 +119,7 @@ static const enum libinput_config_tap_button_map button_map = LIBINPUT_CONFIG_TA
+ 
+ /* commands */
+ static const char *termcmd[] = { "foot", NULL };
+-static const char *menucmd[] = { "wmenu-run", NULL };
++static const char *menucmd[] = { "wmenu-run", "-i", NULL };
+ 
+ static const Key keys[] = {
+ 	/* modifier                  key                  function          argument */
+@@ -152,10 +151,6 @@ static const Key keys[] = {
+ 	TAGKEYS(                     XKB_KEY_3,           2),
+ 	TAGKEYS(                     XKB_KEY_4,           3),
+ 	TAGKEYS(                     XKB_KEY_5,           4),
+-	TAGKEYS(                     XKB_KEY_6,           5),
+-	TAGKEYS(                     XKB_KEY_7,           6),
+-	TAGKEYS(                     XKB_KEY_8,           7),
+-	TAGKEYS(                     XKB_KEY_9,           8),
+ 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_q,           quit,             {0} },
+ 
+ 	/* Ctrl-Alt-Backspace and Ctrl-Alt-Fx used to be handled by X server */

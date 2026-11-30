@@ -1,0 +1,3 @@
+# The programs' code is kept byte for byte as released (tools/patches check):
+# no line-ending conversion, whatever core.autocrlf says.
+/src/** -text

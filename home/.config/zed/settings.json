@@ -1,0 +1,66 @@
+// Eight Zed settings: the system palette, fonts and spacing, and only the
+// editor, file tree, git, diagnostics and terminal. Zed rewrites this file
+// when settings change in its UI; the installer then reports a conflict.
+{
+  "theme": { "mode": "dark", "light": "Eight", "dark": "Eight" },
+
+  // IBM Plex at 11 pt (15 px), with foot's row height (23 px).
+  "ui_font_family": "IBM Plex Sans",
+  "ui_font_size": 15,
+  "buffer_font_family": "IBM Plex Mono",
+  "buffer_font_size": 15,
+  "buffer_line_height": { "custom": 1.55 },
+
+  // dwl draws the border; Zed draws no window buttons of its own.
+  "window_decorations": "server",
+
+  // No AI, accounts, calls or telemetry. Updates come from pacman.
+  "disable_ai": true,
+  "show_edit_predictions": false,
+  "telemetry": { "diagnostics": false, "metrics": false },
+  "auto_update": false,
+  "collaboration_panel": { "button": false },
+  "show_call_status_icon": false,
+  "title_bar": {
+    "show_onboarding_banner": false,
+    "show_user_picture": false,
+    "show_user_menu": false,
+    "show_sign_in": false
+  },
+
+  // Editor: number-only current line, no blinking, quiet gutter.
+  "current_line_highlight": "gutter",
+  "cursor_blink": false,
+  "show_whitespaces": "trailing",
+  "gutter": {
+    "runnables": false,
+    "breakpoints": false,
+    "bookmarks": false,
+    "folds": false,
+    "min_line_number_digits": 1
+  },
+  "diagnostics": { "inline": { "enabled": true } },
+  "line_indicator_format": "short",
+
+  // Chrome: fewer buttons; every panel stays a keystroke away.
+  "toolbar": { "quick_actions": false, "selections_menu": false, "agent_review": false },
+  "tab_bar": { "show_nav_history_buttons": false, "show_tab_bar_buttons": false },
+  "tabs": { "git_status": true, "show_diagnostics": "errors" },
+  "status_bar": { "active_language_button": false },
+  "search": { "button": false },
+  "debugger": { "button": false },
+  "outline_panel": { "button": false },
+  "project_panel": { "dock": "left", "file_icons": false, "entry_spacing": "standard" },
+  "git_panel": { "dock": "left" },
+
+  "terminal": {
+    "font_family": "IBM Plex Mono",
+    "font_size": 15,
+    "line_height": { "custom": 1.55 },
+    "blinking": "off"
+  },
+
+  // Language servers come from the system (clangd, rust-analyzer, texlab);
+  // the LaTeX extension adds the language itself.
+  "auto_install_extensions": { "latex": true }
+}

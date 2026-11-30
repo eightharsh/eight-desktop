@@ -1,0 +1,3 @@
+# Used only on laptops (laptop in the host profile, auto when a battery exists):
+# power-saver, balanced and performance modes (powerprofilesctl)
+power-profiles-daemon

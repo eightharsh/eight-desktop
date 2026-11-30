@@ -1,0 +1,4 @@
+#!/bin/bash
+# Arch's rustup has proxies for cargo and rustc but not rust-analyzer; run
+# rustup as that proxy so the project's toolchain (rust-toolchain.toml) applies.
+exec -a rust-analyzer /usr/bin/rustup "$@"

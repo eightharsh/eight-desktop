@@ -1,0 +1,16 @@
+Super+Shift+V manages the clipboard history (clipboard manage): pin,
+unpin or delete an entry, or clear the history while keeping the pins.
+Super+V still picks an entry to copy. Written for Eight.
+
+diff --git a/config.def.h b/config.def.h
+index fb9f231..429b07c 100644
+--- a/config.def.h
++++ b/config.def.h
+@@ -140,6 +140,7 @@ static const Key keys[] = {
+ 	{ MODKEY,                      XKB_KEY_e,           spawn,            SHCMD("pcmanfm") },
+ 	{ MODKEY,                      XKB_KEY_z,           spawn,            SHCMD("zeditor") },
+ 	{ MODKEY,                      XKB_KEY_v,           spawn,            SHCMD("clipboard") },
++	{ MODKEY|WLR_MODIFIER_SHIFT,    XKB_KEY_v,           spawn,            SHCMD("clipboard manage") },
+ 	{ MODKEY,                      XKB_KEY_period,      spawn,            SHCMD("emoji") },
+ 	{ MODKEY,                      XKB_KEY_p,           spawn,            SHCMD("password") },
+ 	{ MODKEY,                      XKB_KEY_o,           spawn,            SHCMD("otp") },

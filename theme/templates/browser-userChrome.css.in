@@ -1,0 +1,73 @@
+/* Eight: the browser in the desktop's colors, square like dwl.
+   Generated from theme/theme.toml; LibreWolf and Firefox share it. */
+:root {
+  --lwt-accent-color: $canvas !important;
+  --lwt-text-color: $text !important;
+  --toolbar-bgcolor: $chrome !important;
+  --toolbar-color: $text !important;
+  --toolbar-field-background-color: $recessed !important;
+  --toolbar-field-color: $text !important;
+  --toolbar-field-focus-background-color: $recessed !important;
+  --toolbar-field-focus-color: $text !important;
+  --toolbar-field-border-color: $separator !important;
+  --toolbar-field-focus-border-color: $focus !important;
+  --focus-outline-color: $focus !important;
+  --arrowpanel-background: $raised !important;
+  --arrowpanel-color: $text !important;
+  --arrowpanel-border-color: $separator !important;
+  --panel-separator-color: $separator !important;
+  --tab-selected-bgcolor: $hover !important;
+  --tab-selected-textcolor: $text !important;
+  --tab-hover-background-color: $raised !important;
+  --sidebar-background-color: $workspace !important;
+  --sidebar-text-color: $text !important;
+  --sidebar-border-color: $separator !important;
+  --urlbarView-highlight-background: $selection !important;
+  --urlbarView-highlight-color: $selection_text !important;
+  --toolbarbutton-hover-background: $hover !important;
+  --toolbarbutton-active-background: $pressed !important;
+  --chrome-content-separator-color: $separator !important;
+  /* The browser's accent and buttons (dialogs such as "Quit LibreWolf?",
+     menus, settings): Firefox's violet becomes the Eight teal. */
+  --color-accent-primary: $focus !important;
+  --color-accent-primary-hover: $outline !important;
+  --color-accent-primary-active: $secondary !important;
+  --color-accent-primary-selected: $focus !important;
+  --button-background-color: $raised !important;
+  --button-background-color-hover: $hover !important;
+  --button-background-color-active: $pressed !important;
+  --button-text-color: $text !important;
+  --button-border-color: $separator !important;
+  --button-border-color-hover: $outline !important;
+  --button-background-color-primary: $focus !important;
+  --button-background-color-primary-hover: $outline !important;
+  --button-background-color-primary-active: $secondary !important;
+  --button-text-color-primary: $canvas !important;
+  --button-text-color-primary-hover: $canvas !important;
+  --button-text-color-primary-active: $canvas !important;
+  --button-border-color-primary: $focus !important;
+  --border-color-interactive: $outline !important;
+  --border-color-interactive-hover: $secondary !important;
+  font-family: "$desktop_font", sans-serif !important;
+}
+* { border-radius: 0 !important; }
+#navigator-toolbox, #nav-bar, #sidebar-box { background-color: var(--toolbar-bgcolor) !important; }
+#sidebar-main { background-color: $workspace !important; border-inline-end: 1px solid $separator !important; }
+.tabbrowser-tab[selected] .tab-background { background: $hover !important; box-shadow: inset 0 2px 0 $focus !important; }
+#urlbar-background { background-color: $recessed !important; border: 1px solid $separator !important; }
+#urlbar[focused] #urlbar-background { border-color: $focus !important; }
+/* Every tab keeps its close button, however many tabs are open (StarryFox). */
+.tabbrowser-tab:not([pinned]) .tab-close-button { display: flex !important; visibility: visible !important; }
+/* One line: the navigation bar on the left, the tabs beside it, so pages get
+   the height a second toolbar row would take. Other bars stay full width. */
+#navigator-toolbox { display: grid !important; grid-template-columns: minmax(460px, 40vw) minmax(0, 1fr); }
+#navigator-toolbox > * { grid-column: 1 / -1; }
+#nav-bar { grid-column: 1 !important; grid-row: 1 !important; border: none !important; }
+#TabsToolbar { grid-column: 2 !important; grid-row: 1 !important; background-color: $chrome !important; }
+#TabsToolbar .titlebar-spacer { display: none !important; }
+/* Back and forward only when they lead somewhere. */
+#back-button[disabled], #forward-button[disabled] { display: none !important; }
+/* Quieter tabs: the selected one in full text, the rest dimmed; loading in teal. */
+.tabbrowser-tab:not([selected]) .tab-label { color: $secondary !important; }
+:root { --tab-loading-fill: $focus !important; }
+.tab-throbber { color: $focus !important; fill: $focus !important; }

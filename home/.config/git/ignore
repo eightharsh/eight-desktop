@@ -1,0 +1,6 @@
+# Eight global git ignore: editor and system leftovers.
+*~
+.*.swp
+.*.swo
+.netrwhist
+.DS_Store

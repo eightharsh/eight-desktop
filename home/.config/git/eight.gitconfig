@@ -1,0 +1,48 @@
+# Eight git settings, mirroring the Mac's effective configuration.
+# Included from ~/.config/git/config; personal changes go there.
+[user]
+	name = eightharsh
+	email = eightharsh@proton.me
+[core]
+	editor = nvim
+	autocrlf = input
+	pager = less -FX
+[color]
+	ui = auto
+[init]
+	defaultBranch = main
+[push]
+	default = simple
+[pull]
+	rebase = true
+[branch]
+	autosetupmerge = true
+	autosetuprebase = always
+[fetch]
+	prune = true
+[rerere]
+	enabled = true
+[credential]
+	# Passwords and tokens live in gnome-keyring (the macOS keychain's role).
+	helper = /usr/lib/git-core/git-credential-libsecret
+[alias]
+	st = status
+	s = status -sb
+	co = checkout
+	br = branch
+	branches = branch -a
+	cm = commit -m
+	amend = commit --amend --no-edit
+	uncommit = reset --soft HEAD~1
+	fixup = commit --fixup
+	squash = rebase -i HEAD~
+	a = add .
+	aa = add -A
+	df = diff
+	ds = diff --staged
+	l = log --oneline
+	last = log -1 HEAD
+	lg = log --graph --abbrev-commit --decorate --format=format:'%C(bold blue)%h%C(reset) - %C(bold cyan)%an%C(reset) %C(dim white)(%ar)%C(reset)%n%C(white)%s%C(reset)' --all
+	lg2 = log --oneline --graph --decorate --all
+	graph = log --graph --decorate --pretty=oneline --abbrev-commit --all
+	undo = reset --hard HEAD~1

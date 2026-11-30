@@ -1,0 +1,5 @@
+base-devel
+rsync
+# Pager and manual pages (man-db comes with eight-install)
+less
+man-pages

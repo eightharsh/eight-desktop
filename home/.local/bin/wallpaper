@@ -1,0 +1,96 @@
+#!/bin/bash
+# Choose the wallpaper for the dwl session from a thumbnail grid (nsxiv);
+# `wallpaper NAME` sets a known file directly (nsxiv's Ctrl-x w uses it).
+set -euo pipefail
+
+wallpapers=${XDG_DATA_HOME:-$HOME/.local/share}/eight/wallpapers
+[[ -n ${WAYLAND_DISPLAY:-} && -n ${XDG_RUNTIME_DIR:-} ]] || {
+    printf 'Run wallpaper from your Wayland desktop.\n' >&2
+    exit 1
+}
+if (($# > 1)); then
+    printf 'Usage: wallpaper [filename]\n' >&2
+    exit 2
+fi
+shopt -s nullglob nocaseglob
+images=()
+for image in "$wallpapers"/*.{png,jpg,jpeg}; do
+    name=${image##*/}
+    if [[ -f $image && -r $image && $name != *$'\n'* ]]; then images+=("$name"); fi
+done
+if ((${#images[@]} == 0)); then
+    printf 'No PNG or JPEG wallpapers found in %s\n' "$wallpapers" >&2
+    exit 1
+fi
+if (($# == 0)); then
+    mapfile -t sorted < <(printf '%s\n' "${images[@]}" | LC_ALL=C sort)
+    paths=()
+    for name in "${sorted[@]}"; do paths+=("$wallpapers/$name"); done
+    current=$(readlink -- "$wallpapers/current" || true)
+    start=1
+    for i in "${!sorted[@]}"; do
+        if [[ ${sorted[i]} == "${current##*/}" ]]; then start=$((i + 1)); fi
+    done
+    # Floating nsxiv grid (dwl rule on the eight-wallpaper instance), 60% of
+    # the screen wide and a third high, enough for one row of thumbnails,
+    # centered and opened on the current wallpaper. Q prints the
+    # selected image (or the first marked one) and applies it; q cancels.
+    geometry=()
+    if screen=$(xrandr --current 2>/dev/null | sed -n 's/.*current \([0-9]*\) x \([0-9]*\).*/\1 \2/p') &&
+       read -r sw sh <<<"$screen" && [[ -n ${sh:-} ]]; then
+        width=$((sw * 3 / 5)) height=$((sh / 3))
+        geometry=(-g "${width}x${height}+$(((sw - width) / 2))+$(((sh - height) / 2))")
+    fi
+    picked=$(EIGHT_NSXIV_RESOURCES=xresources-wallpaper "$(dirname -- "$0")/nsxiv" -t -o -n "$start" -N eight-wallpaper "${geometry[@]}" -- "${paths[@]}" | head -n 1) || true
+    [[ -n $picked ]] || exit 0
+    choice=${picked##*/}
+else
+    choice=$1
+fi
+for name in "${images[@]}"; do
+    [[ $name != "$choice" ]] || break
+done
+[[ $name == "$choice" ]] || { printf 'Unknown wallpaper: %s\n' "$choice" >&2; exit 1; }
+
+exec 9>"$XDG_RUNTIME_DIR/eight-wallpaper.${WAYLAND_DISPLAY##*/}.lock"
+flock -x 9
+if [[ -e $wallpapers/current && ! -L $wallpapers/current ]]; then
+    printf 'Move the regular file at %s/current before selecting a wallpaper.\n' "$wallpapers" >&2
+    exit 1
+fi
+
+old_pids=()
+while IFS= read -r pid; do
+    if [[ $(readlink "/proc/$pid/exe" 2>/dev/null) == /usr/bin/swaybg ]] &&
+       grep -zFxq "WAYLAND_DISPLAY=$WAYLAND_DISPLAY" "/proc/$pid/environ" 2>/dev/null &&
+       mapfile -d '' -t args < "/proc/$pid/cmdline" &&
+       [[ ${#args[@]} == 5 && ${args[1]} == --mode && ${args[2]} == fill &&
+          ${args[3]} == --image && ${args[4]%/*} == "$wallpapers" ]]; then
+        old_pids+=("$pid")
+    fi
+done < <(pgrep -u "$(id -u)" -x swaybg || true)
+
+temporary=$(mktemp -d "$wallpapers/.selection.XXXXXXXX")
+new_pid=
+cleanup() {
+    if [[ -n $new_pid ]]; then kill "$new_pid" 2>/dev/null || true; fi
+    rm -f -- "$temporary/current"
+    rmdir -- "$temporary"
+}
+trap cleanup EXIT
+ln -s -- "$choice" "$temporary/current"
+nohup "$(dirname -- "$0")/dwl-background" "$choice" 9>&- </dev/null >>"$XDG_RUNTIME_DIR/eight-wallpaper.log" 2>&1 &
+new_pid=$!
+sleep 0.4
+kill -0 "$new_pid" 2>/dev/null || {
+    printf 'Wallpaper failed to load. See %s/eight-wallpaper.log\n' "$XDG_RUNTIME_DIR" >&2
+    exit 1
+}
+mv -fT -- "$temporary/current" "$wallpapers/current"
+new_pid=
+for pid in "${old_pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+printf 'Wallpaper: %s\n' "$choice"
+
+if command -v notify-send >/dev/null; then
+    notify-send -a Eight -- "Wallpaper applied" "$choice" || true
+fi

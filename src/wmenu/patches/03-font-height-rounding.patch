@@ -1,0 +1,17 @@
+Round the font's line height to the nearest pixel (PANGO_PIXELS) instead of
+cutting off the fraction, so the menu is as tall as the bar. Written for
+Eight.
+
+diff --git a/pango.c b/pango.c
+index 07d4c5b..ceadcef 100644
+--- a/pango.c
++++ b/pango.c
+@@ -18,7 +18,7 @@ int get_font_height(const char *fontstr) {
+ 		return -1;
+ 	}
+ 	PangoFontMetrics *metrics = pango_font_get_metrics(font, NULL);
+-	int height = pango_font_metrics_get_height(metrics) / PANGO_SCALE;
++	int height = PANGO_PIXELS(pango_font_metrics_get_height(metrics));
+ 	pango_font_metrics_unref(metrics);
+ 	g_object_unref(font);
+ 	pango_font_description_free(desc);

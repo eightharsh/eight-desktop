@@ -1,0 +1,47 @@
+#!/bin/sh
+# Set up the password store once: a GnuPG key (ed25519, protected by a
+# passphrase you type into pinentry), the store in ~/.local/share/pass as a
+# git repository, and a backup of the key you must keep off this computer.
+set -eu
+
+store=${PASSWORD_STORE_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/pass}
+if [ -d "$store" ]; then
+    printf 'The password store already exists: %s\n' "$store"
+    exit 0
+fi
+printf '%s\n' 'A new GnuPG key encrypts every password. Its passphrase is asked for once per session;' \
+    'use a long one you use nowhere else.' ''
+printf 'Your name: '; read -r name
+printf 'Your email: '; read -r email
+[ -n "$name" ] && [ -n "$email" ] || { printf '%s\n' 'Name and email are needed.' >&2; exit 1; }
+# The fingerprints of the secret keys there are; the new key is the one
+# added, even when an older key has the same email.
+fingerprints() {
+    gpg --list-secret-keys --with-colons 2>/dev/null |
+        awk -F: '$1 == "sec" { primary = 1; next } primary && $1 == "fpr" { print $10; primary = 0 }'
+}
+before=$(fingerprints)
+gpg --quick-generate-key "$name <$email>" future-default default 0
+key=$(fingerprints | awk -v old="$before" 'BEGIN { n = split(old, list, "\n"); for (i = 1; i <= n; i++) seen[list[i]] = 1 }
+    !($0 in seen) { print; exit }')
+[ -n "$key" ] || { printf '%s\n' 'The new key was not found; nothing else was set up.' >&2; exit 1; }
+pass init "$key"
+pass git init
+backup=${XDG_DATA_HOME:-$HOME/.local/share}/eight/gnupg-backup
+mkdir -p "$backup" && chmod 700 "$backup"
+gpg --export-secret-keys --armor -- "$key" >"$backup/secret-key.asc"
+# GnuPG wrote a revocation certificate with the key; keep it with the backup.
+cp -- "${GNUPGHOME:-$HOME/.gnupg}/openpgp-revocs.d/$key.rev" "$backup/revoke.asc"
+chmod 600 "$backup"/*
+cat <<NOTE
+
+Done: key $key, store $store.
+
+Back the key up now, off this computer (without it every password is lost):
+  copy $backup to a USB stick (the one with the LUKS header backup),
+  then delete the copy here:  rm -r $backup
+
+Add a password:   pass insert NAME      (or: pass generate NAME 24)
+Two-factor code:  otp-add NAME, then the otp command or PassFF
+Backup the store: pass git remote add origin git@github.com:YOU/pass.git && pass git push -u origin main
+NOTE

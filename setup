@@ -1,0 +1,272 @@
+#!/usr/bin/env bash
+# eight desktop setup, by eightharsh: eight's desktop on an eight-install
+# system, in the same screens as eight-install.
+#
+#   ./setup
+#
+# It drives installer/install.sh, which also runs on its own
+# (./installer/install.sh --host NAME [--stage ...] [--apply]), and ends with
+# installer/verify.sh. Run it as your user from a console after the first boot;
+# it asks for your password once.
+set -Eeuo pipefail
+
+repo=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+state=${XDG_STATE_HOME:-$HOME/.local/state}/eight-desktop
+mkdir -p "$state"
+log=$state/setup.log
+: >"$log"
+chmod 600 "$log"
+
+fail() { printf 'xx %s\n' "$1" >&2; exit 1; }
+run() { "$@" >>"$log" 2>&1; }
+forget() { local name; for name in "$@"; do unset "$name"; done; }
+min_secret=8
+trap 'exit 130' INT TERM HUP
+
+((EUID != 0)) || fail 'Run ./setup as your user, not as root; it asks for your password itself.'
+[[ -r /dev/tty ]] || fail './setup needs a terminal.'
+
+# gum draws the screens; it comes from the official repositories, once.
+if ! command -v gum >/dev/null; then
+    printf '%s\n' 'eight desktop setup: installing gum, which draws its screens.'
+    sudo pacman -S --needed --noconfirm gum || fail 'Could not install gum.'
+fi
+# shellcheck source=installer/lib/ui.sh
+source "$repo/installer/lib/ui.sh"
+
+host=$(</proc/sys/kernel/hostname)
+profile_file=$repo/hosts/$host.toml
+total_steps=4
+steps=(
+    'Official packages'
+    'Local builds: dwl, foot, voidlock and the rest'
+    'System files and services'
+    'Your configuration and themes'
+    'AUR packages, each reviewed by you'
+    'Verifying the desktop'
+)
+
+# sudo stays valid through the install, so no step stops to ask again.
+keepalive=
+on_exit_all() {
+    local status=$?
+    if [[ -n $keepalive ]]; then kill "$keepalive" 2>/dev/null || true; fi
+    on_exit "$status"
+}
+trap on_exit_all EXIT
+ui_on_failure() {
+    say "${c_muted}Nothing done so far is undone: run ./setup again to finish; finished steps are skipped.${reset}"
+    say "${c_muted}The whole log: $log${reset}"
+}
+
+# ---------------------------------------------------------------- questions
+
+welcome() {
+    screen 'Desktop setup'
+    explain "This installs eight's desktop on this system: the dwl compositor with its bar and lock screen, foot and Neovim, the Eight theme everywhere, your applications and configuration. It checks the base first and shows everything it will change before it changes anything."
+    explain 'arrows to choose · enter to accept · ctrl+c to quit'
+    yes_no 'Begin?' true || fail 'Stopped; nothing was changed.'
+}
+
+check_base() {
+    screen 'Base system' 1
+    local out
+    if ! out=$("$repo/installer/preflight.sh" "$host" install 2>&1); then
+        explain 'This system is not ready for the desktop:'
+        say "$c_error■$reset $(tail -n 1 <<<"$out")"
+        blank
+        explain 'Install the base with eight-install first, or fix the above, then run ./setup again.'
+        exit 1
+    fi
+    say "$c_ok■$reset eight-install base: $(cat /etc/eight-base 2>/dev/null)"
+    say "$c_ok■$reset $(grep -m1 '^Verified host' <<<"$out")"
+    blank
+    explain "Network, free space and the package database are fine."
+    yes_no 'Continue?' true || fail 'Stopped; nothing was changed.'
+}
+
+# What differs between machines: the GPU and whether it is a laptop,
+# detected, shown, and corrected here if detection is wrong.
+write_profile() {  # write_profile GPU LAPTOP
+    printf '%s\n' '# eight-desktop host profile, written by ./setup.' \
+        "hostname = \"$host\"" '' '[hardware]' "gpu = $1" "laptop = $2" >"$profile_file"
+}
+choose_profile() {
+    local detected gpus laptop choice
+    [[ -f $profile_file ]] || write_profile '"auto"' '"auto"'
+    detected=$(python3 "$repo/installer/lib/host-profile.py" "$host" 2>&1) || fail "$detected"
+    gpus=$(sed -n "s/^HOST_GPUS=//p" <<<"$detected" | tr -d "'")
+    laptop=$(sed -n "s/^HOST_LAPTOP=//p" <<<"$detected" | tr -d "'")
+    screen 'This computer' 2
+    box "$c_muted" \
+        "$(row name "$host")" \
+        "$(row graphics "${gpus:-none}")" \
+        "$(row type "$( ((laptop)) && echo 'laptop (power profiles)' || echo desktop)")"
+    blank
+    explain 'Detected from this machine. The graphics choose the Vulkan and video drivers.'
+    yes_no 'Is this right?' true && return
+    screen 'This computer' 2
+    explain 'Which graphics does this machine have?'
+    choice=$(choose intel amd nvidia 'intel and nvidia' 'amd and nvidia' none) || fail 'Stopped; nothing was changed.'
+    case $choice in
+        'intel and nvidia') gpus='["intel", "nvidia"]' ;;
+        'amd and nvidia') gpus='["amd", "nvidia"]' ;;
+        *) gpus="\"$choice\"" ;;
+    esac
+    screen 'This computer' 2
+    if yes_no 'Is it a laptop?' false; then laptop=true; else laptop=false; fi
+    write_profile "$gpus" "$laptop"
+}
+
+# Asked once and checked; pam_faillock locks the account for ten minutes after
+# three wrong passwords, so the screen says so after two.
+ask_password() {
+    local password tries=0
+    while :; do
+        screen 'Your password' 3
+        explain 'For sudo during the install. It is used once to start a sudo session and never stored.'
+        ((tries >= 2)) && say "$c_warn■$reset One more wrong password locks the account for ten minutes." && blank
+        password=$(ask_secret "$USER's password") || fail 'Stopped; nothing was changed.'
+        if printf '%s\n' "$password" | sudo -S -p '' -v 2>/dev/null; then
+            forget password
+            break
+        fi
+        tries=$((tries + 1))
+        notice='That password did not work.'
+    done
+    ( while sleep 50; do sudo -n -v 2>/dev/null || exit; done ) &
+    keepalive=$!
+}
+
+choose_login() {
+    screen 'Login' 4
+    explain 'Start the desktop automatically when you log in on the first console (TTY1). Otherwise, start it with dwl-session.'
+    if yes_no 'Start the desktop on TTY1 login?' true; then tty1=1; else tty1=0; fi
+    autologin=0
+    ((tty1)) || return 0
+    screen 'Login' 4
+    explain 'The disk passphrase is already asked at every start, and nothing can run before it. Logging in on TTY1 can then happen by itself, so the passphrase is the only password at boot. The lock screen and sudo still ask for your password.'
+    if yes_no 'Log in automatically after the disk is unlocked?' false; then autologin=1; fi
+}
+
+login_summary() {
+    if ((autologin)); then echo 'automatic after the disk passphrase, desktop on TTY1'
+    elif ((tty1)); then echo 'your password on TTY1, then the desktop'
+    else echo 'start with dwl-session'; fi
+}
+
+# The dry run says what each stage would change; conflicts stop here, before
+# anything is changed.
+summary() {
+    local out targets missing builds changes aur
+    screen 'Summary'
+    say "${c_muted}Working out what will change...${reset}"
+    if ! out=$("$repo/installer/install.sh" --host "$host" 2>&1); then
+        screen 'Summary'
+        say "$c_error■$reset $(tail -n 1 <<<"$out")"
+        blank
+        explain 'Nothing was changed. Resolve this (back up or move that file), then run ./setup again.'
+        exit 1
+    fi
+    printf '%s\n' "$out" >>"$log"
+    targets=$(sed -n 's/^Official package targets: //p' <<<"$out")
+    # shellcheck disable=SC2086 # the target list splits into package names
+    missing=$(pacman -T $targets 2>/dev/null | wc -l || true)
+    builds=$(sed -n 's/^Build from source: \([^ ]*\).*/\1/p' <<<"$out" | sed 's/^eight-//' | paste -sd ' ' -)
+    changes=$(grep -cvE '^(Already|Rebuild |Official package targets|Build from source|Host profile|Verified host|Filesystem|/dev/|Dry run|No database|Install from the AUR|Build paru)' <<<"$out" || true)
+    aur=$(sed -n 's/^Install from the AUR with review: //p' <<<"$out")
+    grep -q '^Build paru' <<<"$out" && aur="paru${aur:+ $aur}"
+    screen 'Summary'
+    box "$c_muted" \
+        "$(row host "$host")" \
+        "$(row packages "$missing to install, of $(wc -w <<<"$targets")")" \
+        "$(row builds "${builds:-none (all current)}")" \
+        "$(row changes "$changes files, settings and services")" \
+        "$(row aur "${aur:-none}")" \
+        "$(row login "$(login_summary)")"
+    blank
+    explain 'Existing files that differ are never overwritten; your own settings in merged files are kept.'
+    yes_no 'Install?' true || fail 'Stopped; nothing was changed.'
+}
+
+# ---------------------------------------------------------------- install
+
+# No keyboard input for the stages under the checklist: with a terminal on
+# its input, sudo (use_pty) takes the terminal over while pacman runs, which
+# stops the checklist's drawing. sudo's session still holds: it belongs to
+# the login terminal, not to the input.
+stage() { "$repo/installer/install.sh" --host "$host" --stage "$1" --apply --yes </dev/null; }
+s_packages() { stage packages; }
+s_build() { stage build; }
+s_system() { stage system; }
+s_config() { stage config; }
+
+# paru shows every PKGBUILD and asks before importing keys, so this stage
+# leaves the checklist for the terminal and comes back.
+# in_progress is read by the terminal-resize trap in installer/lib/ui.sh.
+# shellcheck disable=SC2034
+aur_stage() {
+    in_progress=0
+    current_step=4
+    step_state[4]=running
+    printf '\e[?25h' >/dev/tty
+    screen 'AUR packages'
+    explain 'Packages from the AUR are built from scripts anyone can publish, so paru shows each PKGBUILD: read it, quit the pager with q, then answer paru. Nothing is built you have not seen.'
+    "$repo/installer/install.sh" --host "$host" --stage aur --apply </dev/tty >/dev/tty 2>&1
+    in_progress=1
+    current_step=
+    step_state[4]='done'
+    progress_draw
+}
+
+verify_desktop() {
+    "$repo/installer/verify.sh" "$host" >"$state/verify.txt" 2>&1 || { cat "$state/verify.txt"; return 1; }
+    if ((tty1)); then "$repo/installer/enable-tty1-dwl.sh" "$host"; fi
+    if ((autologin)); then
+        "$repo/installer/tty1-autologin.sh" "$host" on
+    else
+        "$repo/installer/tty1-autologin.sh" "$host" off
+    fi
+}
+
+# in_progress is read by the terminal-resize trap in installer/lib/ui.sh.
+# shellcheck disable=SC2034
+done_screen() {
+    in_progress=0
+    printf '\e[?25h' >/dev/tty
+    screen 'Desktop installed and verified'
+    local line
+    while IFS= read -r line; do say "$c_ok■$reset  $line"; done < <(grep -E '^Verified|^Local' "$state/verify.txt")
+    blank
+    say "${bold}Next${reset}"
+    if ((autologin)); then
+        say '1  Reboot: after the disk passphrase, the desktop starts by itself.'
+    elif ((tty1)); then
+        say '1  Log out (exit), then log in on TTY1: the desktop starts.'
+    else
+        say "1  Start the desktop: ${c_focus}dwl-session${reset}"
+    fi
+    say '2  Super+Space runs programs, Super+Enter opens a terminal, Super+/ lists every key.'
+    say "${c_muted}Run ./setup again after pulling changes; it only applies what differs.${reset}"
+    blank
+}
+
+main() {
+    ui_setup
+    welcome
+    check_base
+    choose_profile
+    ask_password
+    choose_login
+    summary
+    progress_start
+    task 0 s_packages
+    task 1 s_build
+    task 2 s_system
+    task 3 s_config
+    aur_stage
+    task 5 verify_desktop
+    done_screen
+}
+
+main "$@"

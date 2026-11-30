@@ -1,0 +1,33 @@
+#!/bin/sh
+# Called by eight-rebuild-check.hook after pacman changes packages: lists
+# every eight-* package with a program or library that no longer finds a
+# shared library, and how to rebuild it. Only these packages' own files are
+# checked; it changes nothing.
+#
+#   eight-rebuild-check              all eight-* packages, as the hook
+#   eight-rebuild-check PACKAGE...   these only; exits 1 if one needs it
+broken=
+packages=${*:-$(pacman -Qq 2>/dev/null | grep '^eight-')}
+for package in $packages; do
+    missing=
+    for file in $(pacman -Qlq "$package"); do
+        [ -f "$file" ] && [ ! -L "$file" ] || continue
+        # ELF files only; ldd on anything else says nothing useful.
+        [ "$(head -c 4 "$file" 2>/dev/null | od -An -c | tr -d ' ')" = '177ELF' ] || continue
+        lost=$(ldd "$file" 2>/dev/null | awk '/not found/ { print $1 }' | sort -u | tr '\n' ' ')
+        [ -n "$lost" ] && missing="$missing $file needs: $lost"
+    done
+    if [ -n "$missing" ]; then
+        broken="$broken $package"
+        printf '%s needs a rebuild:%s\n' "$package" "$missing"
+    fi
+done
+if [ $# -gt 0 ]; then
+    [ -z "$broken" ]
+    exit
+fi
+if [ -n "$broken" ]; then
+    printf '%s\n' 'Rebuild them from your eight-desktop folder: cd ~/eight && ./setup' \
+        '(until then they may not start; the update itself is fine).'
+fi
+exit 0

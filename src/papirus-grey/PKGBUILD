@@ -1,0 +1,80 @@
+pkgname=eight-papirus-grey
+pkgver=20260801
+pkgrel=2
+pkgdesc='Papirus Dark with grey folders and app grid for Eight, as an overlay theme over the installed Papirus'
+arch=('any')
+url='https://github.com/PapirusDevelopmentTeam/papirus-icon-theme'
+license=('GPL-3.0-only')
+# Built against this Papirus release; a newer one keeps working, and folder
+# icons it adds stay blue until the recipe is rebuilt.
+depends=('papirus-icon-theme' 'adwaita-icon-theme' 'hicolor-icon-theme')
+makedepends=('python')
+options=('!debug' '!strip')
+
+build() {
+  rm -rf "$srcdir/Papirus-Dark-Grey"
+  python3 - "$srcdir/Papirus-Dark-Grey" <<'PY'
+import configparser, os, sys
+icons, out = "/usr/share/icons", sys.argv[1]
+source = configparser.ConfigParser(interpolation=None, strict=False)
+source.optionxform = str
+source.read(f"{icons}/Papirus-Dark/index.theme")
+# Multicolored icons drawn in the grey folders' two tones instead.
+recolor = {"system-software-install.svg": {
+    "#03a9f4": "#8e8e8e", "#ff9107": "#8e8e8e", "#f44336": "#8e8e8e", "#4caf50": "#727272"}}
+made = []
+for directory in source["Icon Theme"]["Directories"].split(","):
+    if directory.endswith("/apps"):
+        real = os.path.realpath(f"{icons}/Papirus-Dark/{directory}")
+        for name, colors in recolor.items():
+            path = f"{real}/{name}"
+            if not os.path.isfile(path):
+                continue
+            svg = open(path).read()
+            for old, new in colors.items():
+                svg = svg.replace(old, new)
+            os.makedirs(f"{out}/{directory}", exist_ok=True)
+            open(f"{out}/{directory}/{name}", "w").write(svg)
+            if directory not in made:
+                made.append(directory)
+        continue
+    if not directory.endswith("/places"):
+        continue
+    real = os.path.realpath(f"{icons}/Papirus-Dark/{directory}")
+    if not os.path.isdir(real):
+        continue
+    links = 0
+    for name in sorted(os.listdir(real)):
+        target = os.readlink(f"{real}/{name}") if os.path.islink(f"{real}/{name}") else ""
+        grey = target.replace("-blue", "-grey", 1)
+        # Papirus points folder.svg, user-home.svg and the like at a -blue file
+        # beside a -grey one; point the same names at the grey file.
+        if "-blue" in target and "/" not in target and os.path.exists(f"{real}/{grey}"):
+            os.makedirs(f"{out}/{directory}", exist_ok=True)
+            os.symlink(f"{real}/{grey}", f"{out}/{directory}/{name}")
+            links += 1
+    if links:
+        made.append(directory)
+if not made:
+    sys.exit("No Papirus folder icons found to recolor.")
+theme = configparser.ConfigParser(interpolation=None)
+theme.optionxform = str
+theme["Icon Theme"] = {
+    "Name": "Papirus-Dark-Grey",
+    "Comment": "Papirus Dark with grey folders and app grid",
+    # Papirus-Dark names breeze-dark next, which Eight does not install.
+    "Inherits": "Papirus-Dark,Adwaita,hicolor",
+    "Directories": ",".join(made),
+}
+for directory in made:
+    theme[directory] = dict(source[directory])
+with open(f"{out}/index.theme", "w") as index:
+    theme.write(index, space_around_delimiters=False)
+print(f"{len(made)} directories")
+PY
+}
+
+package() {
+  install -d "$pkgdir/usr/share/icons"
+  cp -a "$srcdir/Papirus-Dark-Grey" "$pkgdir/usr/share/icons/"
+}

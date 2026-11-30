@@ -1,0 +1,17 @@
+Eight's status blocks: volume, network and clock, in the new file blocks.h
+(someblocks builds blocks.h from blocks.def.h only when it is missing). The
+volume block refreshes on signal 10, which the volume command sends.
+
+diff --git a/blocks.h b/blocks.h
+new file mode 100644
+index 0000000..9d430e8
+--- /dev/null
++++ b/blocks.h
+@@ -0,0 +1,7 @@
++static const Block blocks[] = {
++    {"", "wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk 'BEGIN {s=\"Vol —\"} /MUTED/ {s=\"Muted\"} NF && !/MUTED/ {s=sprintf(\"Vol %.0f%%\", $2*100)} END {print s}'", 5, 10},
++    {"", "ip -o route show default | awk 'NR==1 {found=1} END {print found ? \"Online\" : \"Offline\"}'", 5, 0},
++    {"", "date '+%a %Y-%m-%d %H:%M'", 5, 0},
++};
++static char delim[] = " | ";
++static unsigned int delimLen = sizeof(delim);

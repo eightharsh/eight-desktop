@@ -1,0 +1,11 @@
+#!/bin/sh
+# Pick an emoji by name with wmenu and copy it to the clipboard.
+set -eu
+
+list=/usr/share/unicode/emoji/emoji-test.txt
+# Lines look like: 1F600 ; fully-qualified # 😀 E1.0 grinning face
+choice=$(awk '/; fully-qualified/ { sub(/^[^#]*# /, ""); emoji = $1; $1 = ""; $2 = ""
+    sub(/^ +/, ""); print emoji "  " $0 }' "$list" | wmenu -i -l 15 -p Emoji) || exit 0
+emoji=${choice%%  *}
+printf '%s' "$emoji" | wl-copy
+notify-send -a Eight -- "Copied $emoji" "${choice#*  }"

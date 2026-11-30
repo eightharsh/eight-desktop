@@ -1,0 +1,30 @@
+/* Eight colors over GTK3 Adwaita. */
+@define-color theme_fg_color $text;
+@define-color theme_text_color $text;
+@define-color theme_bg_color $raised;
+@define-color theme_base_color $workspace;
+@define-color theme_selected_bg_color $selection;
+@define-color theme_selected_fg_color $selection_text;
+@define-color warning_color $warning;
+@define-color error_color $error;
+@define-color success_color $success;
+
+/* Adwaita compiles some colors into its stylesheet. Map main surfaces here. */
+window.background { background-color: $raised; color: $text; }
+.view, textview text, entry { background-color: $recessed; color: $text; }
+entry selection, textview text selection, .view:selected {
+  background-color: $selection;
+  color: $selection_text;
+}
+entry:focus { border-color: $focus; }
+entry:disabled { color: $disabled; }
+button:not(.suggested-action):not(.destructive-action):not(.flat) {
+  background-color: $raised;
+  background-image: none;
+}
+button:not(.suggested-action):not(.destructive-action):not(.flat):hover {
+  background-color: $hover;
+}
+button:not(.suggested-action):not(.destructive-action):not(.flat):active {
+  background-color: $pressed;
+}

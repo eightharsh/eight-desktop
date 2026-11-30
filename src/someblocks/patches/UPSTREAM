@@ -1,0 +1,9 @@
+# Where the original someblocks comes from; tools/patches reads this file.
+# version: the release this code is (src/someblocks = this release + the patches here).
+# track: "tags" (new releases are tags matching tag) or "commit" (the newest commit).
+version=540a90e521e7c17c2010e038b934b73d2cf46df3
+track=commit
+git=https://git.sr.ht/~raphi/someblocks
+tag=
+archive=https://git.sr.ht/~raphi/someblocks/archive/{version}.tar.gz
+sha256=b331d2eb959e4650b8d28b46e17e799689a8359711f60f2feb46057c03c7e5c1

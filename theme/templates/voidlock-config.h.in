@@ -1,0 +1,47 @@
+/* Written by tools/patches theme from theme/theme.toml ([lock] and the
+ * palette). Change the values there, not here. */
+
+/* Colors, 0xRRGGBB */
+static const uint32_t col_background = 0x$canvas; /* without a wallpaper */
+static const uint32_t col_dim        = 0x$canvas; /* laid over the blurred wallpaper */
+static const uint32_t col_text       = 0x$text; /* clock */
+static const uint32_t col_date       = 0x$placeholder; /* date, a step below the message */
+static const uint32_t col_secondary  = 0x$secondary; /* message */
+static const uint32_t col_detail     = 0x$disabled; /* user@host */
+static const uint32_t col_dots       = 0x$focus; /* typing dots */
+static const uint32_t col_fail       = 0x$error; /* failed attempt */
+static const uint32_t col_warning    = 0x$warning; /* caps lock */
+
+/* How much of the dim color covers the wallpaper, 0 to 255 */
+static const unsigned int dim_alpha = 150;
+/* Blur: the wallpaper is shrunk by this factor, box-blurred three times with
+ * this radius (in shrunk pixels) and scaled back up. */
+static const unsigned int blur_shrink = 8;
+static const unsigned int blur_radius = 3;
+
+/* Fonts, as fontconfig patterns */
+static const char *font_clock   = "$lock_font:style=Medium:size=64";
+static const char *font_date    = "$lock_font:size=14";
+static const char *font_message = "$lock_font:size=$lock_size_message";
+static const char *font_detail  = "$lock_font:size=$lock_detail_size";
+
+/* Text */
+static const char *clock_format = "%H:%M";
+static const char *date_format  = "%A %d %B";
+static const char *message      = "$lock_message";
+static const char *fail_message = "$lock_fail_message";
+/* While pam_faillock locks the account, with strftime() fields for its end */
+static const char *lockout_format = "locked until %H:%M";
+static const unsigned int message_spacing = $lock_letter_spacing; /* extra pixels between letters */
+
+/* Typing dots: squares of this size, at most this many */
+static const unsigned int dot_size = 8;
+static const unsigned int dot_gap = 8;
+static const unsigned int dot_max = 24;
+/* FEEDBACK_DOTS: one square per character. FEEDBACK_BAR: a bar of this
+ * width that changes shade with each key, so the length is not shown. */
+static const enum feedback feedback = FEEDBACK_DOTS;
+static const unsigned int bar_width = 160;
+
+/* The wallpaper, relative to $$XDG_DATA_HOME (default ~/.local/share). */
+static const char *wallpaper = "eight/wallpapers/current";

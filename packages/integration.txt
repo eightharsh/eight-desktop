@@ -1,0 +1,34 @@
+# PipeWire, and rtkit so it can raise its priority (no audio crackle under load)
+pipewire-audio
+rtkit
+pipewire-alsa
+pipewire-pulse
+wireplumber
+xdg-desktop-portal-wlr
+xdg-desktop-portal-gtk
+# Build from the checked-in recipe and source archive.
+eight-wl-clipboard
+
+# Wayland notifications
+mako
+libnotify
+# Removable drives, trash and the mount password prompt for PCManFM-Qt
+udisks2
+gvfs
+lxqt-policykit
+# Standard user folders
+xdg-user-dirs
+# Archives
+unzip
+zip
+7zip
+# Clipboard history for the clipboard picker
+cliphist
+# Secret Service for browser passwords; PAM unlock is configured separately
+gnome-keyring
+# Video handling and video thumbnails in PCManFM-Qt
+ffmpeg
+ffmpegthumbnailer
+# Check and format exFAT and FAT USB drives and SD cards
+exfatprogs
+dosfstools

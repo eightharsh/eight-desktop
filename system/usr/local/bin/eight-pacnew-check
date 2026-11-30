@@ -1,0 +1,15 @@
+#!/bin/sh
+# Called by eight-pacnew.hook after pacman changes packages: lists the
+# .pacnew and .pacsave files under /etc and how to merge them (pacdiff, from
+# pacman-contrib). It changes nothing and never fails the transaction.
+files=$(find /etc -xdev \( -name '*.pacnew' -o -name '*.pacsave' \) -type f 2>/dev/null | sort)
+[ -n "$files" ] || exit 0
+count=$(printf '%s\n' "$files" | wc -l | tr -d ' ')
+if [ "$count" -eq 1 ]; then
+    printf ':: Eight: 1 configuration file has a new version to merge:\n'
+else
+    printf ':: Eight: %s configuration files have new versions to merge:\n' "$count"
+fi
+printf '%s\n' "$files" | while IFS= read -r file; do printf '   %s\n' "$file"; done
+printf '   Compare and merge with: sudo DIFFPROG='"'"'nvim -d'"'"' pacdiff\n'
+exit 0

@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+
+wallpapers=${XDG_DATA_HOME:-$HOME/.local/share}/eight/wallpapers
+selected=
+if (($# == 1)); then
+    selected=$wallpapers/$1
+elif (($# == 0)); then
+    for image in "$wallpapers/current" "$wallpapers"/*; do
+        case $image in
+            "$wallpapers/current"|*.[Pp][Nn][Gg]|*.[Jj][Pp][Gg]|*.[Jj][Pp][Ee][Gg]) ;;
+            *) continue ;;
+        esac
+        if [[ -f $image && -r $image ]]; then selected=$image; break; fi
+    done
+else
+    exit 2
+fi
+
+[[ -n $selected ]] || exit 0
+[[ -f $selected && -r $selected ]] || exit 1
+# Keep the renderer's arguments stable for session-scoped replacement.
+exec swaybg --mode fill --image "$selected" </dev/null

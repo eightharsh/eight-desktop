@@ -1,0 +1,13 @@
+# After every package change, check that Eight's own builds still find
+# all their libraries; a library update can leave them needing a rebuild.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Checking Eight's own builds (eight-*) for missing libraries...
+When = PostTransaction
+Exec = /usr/local/bin/eight-rebuild-check

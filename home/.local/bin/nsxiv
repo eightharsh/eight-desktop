@@ -1,0 +1,28 @@
+#!/bin/bash
+# Load the Eight nsxiv colors into the X server, then run nsxiv. Loading them
+# here instead of at login keeps XWayland from starting until it is needed.
+# EIGHT_NSXIV_RESOURCES names an extra file merged on top, such as the
+# wallpaper picker's raised background; nsxiv reads resources once at start.
+resources=${XDG_CONFIG_HOME:-$HOME/.config}/X11
+xrdb -merge "$resources/xresources" 2>/dev/null
+if [[ -n ${EIGHT_NSXIV_RESOURCES:-} ]]; then
+    xrdb -merge "$resources/$EIGHT_NSXIV_RESOURCES" 2>/dev/null
+fi
+
+# A single image without options, as a file manager opens it: show the whole
+# folder in natural order (2 before 10), starting on that image, so n and p
+# move through its neighbors.
+if (($# == 1)) && [[ $1 != -* && -f $1 ]] && dir=$(realpath -- "$(dirname -- "$1")"); then
+    file=$dir/${1##*/}
+    shopt -s nullglob nocaseglob
+    images=("$dir"/*.{jpg,jpeg,png,gif,webp,bmp,tif,tiff,avif,jxl,heic,heif})
+    if ((${#images[@]} > 1)); then
+        mapfile -d '' -t images < <(printf '%s\0' "${images[@]}" | sort -zV)
+        for i in "${!images[@]}"; do
+            if [[ ${images[i]} == "$file" ]]; then
+                exec /usr/bin/nsxiv -n "$((i + 1))" -- "${images[@]}"
+            fi
+        done
+    fi
+fi
+exec /usr/bin/nsxiv "$@"

@@ -1,0 +1,37 @@
+pkgname=eight-foot
+pkgver=1.28.0
+pkgrel=1
+pkgdesc='Upstream foot built from source for Eight'
+arch=('x86_64')
+url='https://codeberg.org/dnkl/foot'
+license=('MIT')
+depends=('glibc' 'ncurses' 'fcft' 'fontconfig' 'libutf8proc' 'libxkbcommon' 'pixman' 'wayland')
+makedepends=('meson' 'ninja' 'scdoc' 'tllist' 'wayland-protocols')
+provides=("foot=$pkgver")
+conflicts=('foot')
+
+# The code is this folder, with the changes in patches/ already made. makepkg
+# builds a copy: ./setup runs it with BUILDDIR outside this folder.
+prepare() {
+  case $srcdir/ in "$startdir"/*) echo "Build with ./setup (or BUILDDIR outside $startdir)." >&2; return 1 ;; esac
+  rm -rf "$srcdir/foot"
+  mkdir -p "$srcdir/foot"
+  tar -C "$startdir" --exclude=./PKGBUILD --exclude=./patches -cf - . | tar -C "$srcdir/foot" -xf -
+}
+
+build() {
+  cd foot
+  meson setup build --prefix=/usr --sysconfdir=/etc --buildtype=release --wrap-mode=nodownload -Dterminfo=disabled -Ddocs=enabled -Dgrapheme-clustering=enabled -Dutmp-backend=none
+  meson compile -C build
+}
+
+check() {
+  cd foot
+  meson test -C build --print-errorlogs
+}
+
+package() {
+  cd foot
+  DESTDIR="$pkgdir" meson install -C build --no-rebuild
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

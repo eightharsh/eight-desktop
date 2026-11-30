@@ -1,0 +1,14 @@
+# After LibreWolf or Firefox is installed or updated, merge its own policies
+# with Eight's again: /etc/<browser>/policies/policies.json replaces the
+# browser's, so new protections in an update would otherwise be hidden.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = librewolf
+Target = firefox
+
+[Action]
+Description = Merging Eight's browser policies with the browser's own...
+When = PostTransaction
+Exec = /usr/local/bin/eight-browser-policies

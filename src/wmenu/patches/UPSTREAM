@@ -1,0 +1,9 @@
+# Where the original wmenu comes from; tools/patches reads this file.
+# version: the release this code is (src/wmenu = this release + the patches here).
+# track: "tags" (new releases are tags matching tag) or "commit" (the newest commit).
+version=0.2.0
+track=tags
+git=https://codeberg.org/adnano/wmenu.git
+tag={version}
+archive=https://codeberg.org/adnano/wmenu/archive/{version}.tar.gz
+sha256=b1b593a80310085a90bd349d458ffbcfacf875d74468ae4428bdf5692a671ef9

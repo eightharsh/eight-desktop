@@ -1,0 +1,288 @@
+#!/usr/bin/env bash
+# Record the screen or sound, with pause. Super+Shift+R (or running record)
+# starts a recording; while one runs it offers Pause or Stop, and while
+# paused Resume or Stop.
+#
+#   record                 start, or choose what to do with the current one
+#   record pause | resume | stop
+#
+# The bar shows ● REC while it records and REC paused while paused; a short
+# notification marks each step (started, paused, resumed, saved) and any
+# failure, and none stays up in between.
+#
+# Starting asks what to record (the whole screen, an area, or audio only)
+# and with which sound (none, the microphone, the computer's sound, or
+# both). The microphone is the default input, the computer's sound what the
+# default output plays. Screen recordings are saved as Recordings/NNN.mp4 in
+# the Videos folder, audio-only ones as Recordings/NNN.ogg (Opus) in the
+# Music folder.
+#
+# Neither wf-recorder nor ffmpeg can pause, so each stretch between pauses
+# is its own set of files with the settings chosen at the start; Stop joins
+# them without re-encoding (ffmpeg's concat, -c copy). The paused time is
+# not in the recording. With both sounds on a screen recording, wf-recorder
+# takes the computer's sound and ffmpeg the microphone, mixed in at Stop
+# (the video is copied, the sound encoded once more).
+set -euo pipefail
+
+runtime=${XDG_RUNTIME_DIR:?Run record in your Wayland desktop.}
+state=$runtime/eight-record
+# The parts live beside the finished file (a hidden folder in Recordings),
+# on the same filesystem, so saving is a rename, not a copy out of RAM.
+parts=$(cat -- "$state/parts" 2>/dev/null || true)
+notify() { notify-send -a Recording "$@" 2>/dev/null || true; }
+# The bar's recording block refreshes on signal 11.
+bar() { pkill -RTMIN+11 -x someblocks 2>/dev/null || true; }
+
+# $state/pid holds one process per line; the recording runs while the first does.
+recording() { [[ -f $state/pid ]] && kill -0 "$(head -n 1 "$state/pid")" 2>/dev/null; }
+paused() { [[ -f $state/paused ]]; }
+setting() { cat -- "$state/$1"; }
+
+# Run a recorder in its own session; its process ID goes to $state/pid.
+launch() {  # launch LOG COMMAND...
+    local log=$1 pidfile
+    shift
+    pidfile=$(mktemp "$state/.pid.XXXXXX")
+    # The inner shell writes its own PID, then becomes the recorder.
+    # shellcheck disable=SC2016
+    setsid -f sh -c 'echo $$ >"$0"; exec "$@"' "$pidfile" "$@" </dev/null >>"$log" 2>&1
+    for _ in {1..30}; do
+        if [[ -s $pidfile ]]; then break; fi
+        sleep 0.1
+    done
+    if [[ ! -s $pidfile ]]; then rm -f -- "$pidfile"; return 1; fi
+    cat -- "$pidfile" >>"$state/pid"
+    # A recorder that cannot record (a wrong source, no screen) exits at once.
+    sleep 0.5
+    kill -0 "$(cat -- "$pidfile")" 2>/dev/null || { rm -f -- "$pidfile"; return 1; }
+    rm -f -- "$pidfile"
+}
+
+# A recorder did not start: end the other one. A new recording leaves
+# nothing behind; a resume stays paused, so Stop still saves what was
+# recorded.
+start_failed() {  # start_failed PART-NUMBER MESSAGE
+    notify 'Recording failed' "$2; see $state/log."
+    end_part
+    if (($1 == 1)); then
+        rm -rf -- "$parts"
+        rm -f -- "$state"/{mode,sound,area,mic,monitor,label,folder,parts,paused}
+    fi
+    bar
+    exit 1
+}
+
+# ffmpeg reading one or two PipeWire (pulse) sources, mixed, into Opus.
+audio_command() {  # audio_command FILE SOURCE...
+    local file=$1
+    shift
+    local -a cmd=(ffmpeg -hide_banner -loglevel error -nostdin -y)
+    local source
+    for source in "$@"; do cmd+=(-f pulse -i "$source"); done
+    if (($# == 2)); then cmd+=(-filter_complex 'amix=inputs=2:duration=longest:normalize=0'); fi
+    cmd+=(-c:a libopus -b:a 128k "$file")
+    printf '%s\n' "${cmd[@]}"
+}
+
+# Start one stretch of the recording with the settings chosen at the start.
+start_part() {
+    local mode sound n part
+    mode=$(setting mode) sound=$(setting sound)
+    n=$(($(find "$parts" -name 'part-*' | wc -l) + 1))
+    : >"$state/pid"
+    if [[ $mode == screen ]]; then
+        local -a args=()
+        mapfile -t args < <(setting area)
+        case $sound in
+            mic) args+=(--audio="$(setting mic)") ;;
+            computer|both) args+=(--audio="$(setting monitor)") ;;
+        esac
+        printf -v part '%s/part-%03d.mp4' "$parts" "$n"
+        launch "$state/log" wf-recorder --no-damage --framerate 30 "${args[@]}" --overwrite --file "$part" ||
+            start_failed "$n" 'wf-recorder did not start'
+        if [[ $sound == both ]]; then
+            local -a mic=()
+            printf -v part '%s/mic-%03d.ogg' "$parts" "$n"
+            mapfile -t mic < <(audio_command "$part" "$(setting mic)")
+            launch "$state/log" "${mic[@]}" ||
+                start_failed "$n" 'The microphone did not start'
+        fi
+    else
+        local -a sources=() audio=()
+        case $sound in
+            mic) sources=("$(setting mic)") ;;
+            computer) sources=("$(setting monitor)") ;;
+            both) sources=("$(setting mic)" "$(setting monitor)") ;;
+        esac
+        printf -v part '%s/part-%03d.ogg' "$parts" "$n"
+        mapfile -t audio < <(audio_command "$part" "${sources[@]}")
+        launch "$state/log" "${audio[@]}" ||
+            start_failed "$n" 'ffmpeg did not start'
+    fi
+    rm -f -- "$state/paused"
+    bar
+    if ((n == 1)); then notify 'Recording started' "$(setting label)"; else notify 'Recording resumed'; fi
+}
+
+# End the current stretch: each recorder finishes its file on SIGINT.
+end_part() {
+    local pid
+    while IFS= read -r pid; do kill -INT "$pid" 2>/dev/null || true; done <"$state/pid"
+    while IFS= read -r pid; do
+        while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
+    done <"$state/pid"
+    rm -f -- "$state/pid"
+}
+
+pause() {
+    end_part
+    : >"$state/paused"
+    bar
+    notify 'Recording paused' 'Super+Shift+R: resume or stop.'
+}
+
+# Join a kind of part (part-*.mp4, mic-*.ogg …) into one file; prints its path.
+join_parts() {  # join_parts PATTERN OUTPUT
+    local -a files=()
+    local file
+    while IFS= read -r file; do
+        if [[ -s $file ]]; then files+=("$file"); fi
+    done < <(find "$parts" -name "$1" | LC_ALL=C sort)
+    ((${#files[@]})) || return 1
+    if ((${#files[@]} == 1)); then
+        mv -f -- "${files[0]}" "$2"
+        return
+    fi
+    for file in "${files[@]}"; do printf "file '%s'\n" "$file"; done >"$parts/list"
+    ffmpeg -hide_banner -loglevel error -nostdin -y -f concat -safe 0 -i "$parts/list" \
+        -c copy "$2" 2>>"$state/log"
+}
+
+stop() {
+    if recording; then end_part; fi
+    rm -f -- "$state/paused"
+    bar
+    local mode sound folder ext joined final index name
+    mode=$(setting mode) sound=$(setting sound) folder=$(setting folder)
+    if [[ $mode == screen ]]; then ext=mp4; else ext=ogg; fi
+    joined=$parts/joined.$ext
+    if ! join_parts "part-*.$ext" "$joined"; then
+        notify 'Recording failed' "Nothing was recorded; see $state/log."
+        rm -rf -- "$parts"
+        rm -f -- "$state"/{mode,sound,area,mic,monitor,label,folder,parts}
+        exit 1
+    fi
+    final=$joined
+    if [[ $mode == screen && $sound == both ]]; then
+        # The microphone mixed with the computer's sound; the video copied.
+        if join_parts 'mic-*.ogg' "$parts/mic.ogg"; then
+            final=$parts/mixed.mp4
+            if ! ffmpeg -hide_banner -loglevel error -nostdin -y -i "$joined" -i "$parts/mic.ogg" \
+                    -filter_complex '[0:a][1:a]amix=inputs=2:duration=first:normalize=0[a]' \
+                    -map 0:v -map '[a]' -c:v copy -c:a aac -b:a 192k "$final" 2>>"$state/log"; then
+                notify 'Microphone not mixed in' "The video is saved without it; see $state/log."
+                final=$joined
+            fi
+        fi
+    fi
+    if [[ $ext == mp4 ]]; then
+        # The index at the front, so the video starts playing at once.
+        ffmpeg -hide_banner -loglevel error -nostdin -y -i "$final" -c copy -movflags +faststart \
+            "$parts/final.mp4" 2>>"$state/log" && final=$parts/final.mp4
+    fi
+    mkdir -p -- "$folder"
+    # The next free number; ln never replaces a file another save just made.
+    for ((index = 1; ; index++)); do
+        printf -v name '%03d.%s' "$index" "$ext"
+        if [[ -e $folder/$name ]]; then continue; fi
+        if ln -T -- "$final" "$folder/$name" 2>>"$state/log"; then break; fi
+        if [[ -e $folder/$name ]]; then continue; fi
+        notify 'Recording not saved' "Its files are kept in $parts; see $state/log."
+        exit 1
+    done
+    rm -rf -- "$parts"
+    rm -f -- "$state"/{mode,sound,area,mic,monitor,label,folder,parts}
+    notify 'Recording saved' "$folder/$name"
+    printf '%s\n' "$folder/$name"
+}
+
+action=${1:-}
+case $action in
+    ''|pause|resume|stop) ;;
+    *) printf 'Usage: record [pause | resume | stop]\n' >&2; exit 2 ;;
+esac
+
+# A recording is running or paused: pause, resume or stop it.
+if recording || paused; then
+    if [[ -z $action ]]; then
+        if recording; then
+            action=$(printf '%s\n' Pause Stop | wmenu -i -p Recording) || exit 0
+        else
+            action=$(printf '%s\n' Resume Stop | wmenu -i -p 'Recording paused') || exit 0
+        fi
+        action=${action,,}
+    fi
+    case $action in
+        pause) if recording; then pause; fi ;;
+        resume) if paused; then start_part; fi ;;
+        stop) stop ;;
+    esac
+    exit 0
+fi
+[[ -z $action ]] || { printf 'No recording is running.\n' >&2; exit 1; }
+
+# The recorder of an earlier recording stopped on its own (it crashed, or the
+# screen changed): save what it recorded before starting another.
+if [[ -n $parts && -d $parts ]]; then (stop >/dev/null) || true; fi
+
+what=$(printf '%s\n' 'Whole screen' 'Area' 'Audio only' | wmenu -i -l 3 -p Record) || exit 0
+case $what in
+    'Whole screen'|Area)
+        sound=$(printf '%s\n' 'No sound' 'Microphone' 'Computer sound' 'Microphone and computer sound' |
+            wmenu -i -l 4 -p Sound) || exit 0
+        ;;
+    'Audio only')
+        sound=$(printf '%s\n' 'Microphone' 'Computer sound' 'Microphone and computer sound' |
+            wmenu -i -l 3 -p Sound) || exit 0
+        ;;
+    *) exit 0 ;;
+esac
+case $sound in
+    'No sound') key=none ;;
+    Microphone) key=mic ;;
+    'Computer sound') key=computer ;;
+    'Microphone and computer sound') key=both ;;
+    *) exit 0 ;;
+esac
+area=()
+if [[ $what == Area ]]; then geometry=$(slurp </dev/null) || exit 0; area=(-g "$geometry"); fi
+# With two or more screens wf-recorder would ask which one on its input and
+# fail; click the screen to record instead.
+connected=$(cat /sys/class/drm/card*-*/status 2>/dev/null | grep -cx connected || true)
+if [[ $what == 'Whole screen' ]] && ((connected > 1)); then
+    output=$(slurp -o -f '%o' </dev/null) || exit 0
+    area=(-o "$output")
+fi
+
+if [[ $what == 'Audio only' ]]; then
+    mode=audio folder=$(xdg-user-dir MUSIC 2>/dev/null || true) fallback=$HOME/Music
+else
+    mode=screen folder=$(xdg-user-dir VIDEOS 2>/dev/null || true) fallback=$HOME/Videos
+fi
+if [[ $folder != /* || $folder == "$HOME" ]]; then folder=$fallback; fi
+
+mkdir -p -- "$state" "$folder/Recordings"
+parts=$(mktemp -d "$folder/Recordings/.recording.XXXXXX")
+printf '%s\n' "$parts" >"$state/parts"
+: >"$state/log"
+rm -f -- "$state/paused"
+printf '%s\n' "$mode" >"$state/mode"
+printf '%s\n' "$key" >"$state/sound"
+printf '%s\n' "$what, ${sound,}" >"$state/label"
+printf '%s\n' "$folder/Recordings" >"$state/folder"
+# One option per line; none for the whole screen.
+if ((${#area[@]})); then printf '%s\n' "${area[@]}" >"$state/area"; else : >"$state/area"; fi
+if [[ $key == mic || $key == both ]]; then pactl get-default-source >"$state/mic"; fi
+if [[ $key == computer || $key == both ]]; then printf '%s.monitor\n' "$(pactl get-default-sink)" >"$state/monitor"; fi
+start_part

@@ -1,0 +1,62 @@
+#!/bin/sh
+# The desktop's keyboard shortcuts in wmenu; pick one that opens something to
+# run it. Kept in step with src/dwl/config.def.h (patches/13-super-keymap.patch).
+set -eu
+
+# Each line: the keys and what they do, then a tab and the command, if any.
+shortcuts=$(cat <<'EOF'
+Super+Space            Run a program	wmenu-run -i
+Super+Enter            Terminal (foot)	foot
+Super+B                Browser (LibreWolf)	gtk-launch librewolf
+Super+Shift+B          Browser (Helium)	helium-browser
+Super+E                Files (PCManFM)	pcmanfm
+Super+Z                Editor (Zed)	zeditor
+Super+V                Clipboard history	clipboard
+Super+Shift+V          Manage the clipboard (pin, delete, clear)	clipboard manage
+Super+.                Emoji	emoji
+Super+P                Passwords	password
+Super+O                One-time codes	otp
+Super+C                Calculator	calc
+Super+Shift+C          Pick a colour from the screen	colorpick
+Super+W                Wallpaper	wallpaper
+Super+A                Audio output	audioswitch
+Super+Shift+A          Volume mixer (pavucontrol)	pavucontrol
+Super+D                Drives (mount USB sticks)	drives
+Super+/                These keys	keys
+Super+- / Super+=      Quieter / louder
+Super+Shift+M          Mute	volume mute
+Super+mouse wheel      Louder / quieter
+Super+Shift+S          Screenshot of an area	capture region
+Super+Ctrl+S           Screenshot of the screen	capture screen
+Super+Shift+R          Record the screen or sound (again: pause or stop)	record
+Super+Shift+Q          Close the window
+Super+J / Super+K      Focus the next / previous window
+Super+Shift+J / K      Move the window down / up
+Super+Shift+Enter      Make the window the main one
+Super+[ / Super+]      Main area narrower / wider
+Super+I / Shift+I      More / fewer windows in the main area
+Super+F                Fullscreen
+Super+T / Super+M      Tiled / monocle layout (each tag keeps its own)
+Super+Shift+Space      Float or tile the window
+Super+Shift+T          Keep the window on top (again: off)
+Super+S                Show the window on every tag (again: off)
+Super+1-5              Show tag 1-5
+Super+Shift+1-5        Move the window to tag 1-5
+Super+Ctrl+1-5         Also show tag 1-5
+Super+Tab              The previous tag
+Super+0 / Shift+0      All tags / the window on all tags
+Super+, / Shift+,      Next monitor / move the window there
+Super+L                Lock the screen	voidlock
+Super+X                Power menu (lock, suspend, log out, reboot)	powermenu
+Super+N                Dismiss notifications	makoctl dismiss --all
+Super+Shift+N          Bring back the last notification	makoctl restore
+Ctrl+Alt+Backspace     Log out at once (emergency)
+Print / Shift+Print    Screenshot (full-size keyboards)
+Ctrl+Print             Record the screen (full-size keyboards)
+EOF
+)
+choice=$(printf '%s\n' "$shortcuts" | cut -f 1 | wmenu -i -l 20 -p 'Keys (Super is the Windows key)') || exit 0
+command=$(printf '%s\n' "$shortcuts" | awk -F '\t' -v key="$choice" '$1 == key { print $2 }')
+[ -n "$command" ] || exit 0
+# shellcheck disable=SC2086 # the command and its arguments
+exec $command

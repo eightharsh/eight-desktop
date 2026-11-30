@@ -1,0 +1,58 @@
+// Eight: a compact classic Arch logo, no color blocks; muted keys and ivory
+// values like the Zsh prompt.
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    // A half-height redraw of the classic Arch logo (fastfetch's "arch") in the
+    // Arch brand blue #1793D1.
+    "type": "data",
+    "source": "$1          -`\n         .o+`\n        `oooo/\n       `+ooooo:\n      `+ooooooo:\n     `/:-:++oooo:\n    `/+++++++++++:\n   `/oooossooosss+`\n  -osssso.  `/ssss+`\n :ossss/      osso++.\n`/so+:-`      `-:+oso/\n.`                   `/",
+    "color": {
+      "1": "38;2;23;147;209"
+    },
+    "padding": {
+      "left": 1,
+      "right": 3
+    }
+  },
+  "display": {
+    "separator": "  ",
+    "brightColor": false,
+    "key": {
+      "width": 11
+    },
+    "color": {
+      "keys": "90",
+      "title": "90",
+      "output": "97"
+    },
+    "percent": {
+      "color": {
+        "green": "32",
+        "yellow": "33",
+        "red": "31"
+      }
+    }
+  },
+  "modules": [
+    "title",
+    "break",
+    "os",
+    "host",
+    "kernel",
+    "uptime",
+    "packages",
+    "shell",
+    { "type": "wm", "key": "WM" },
+    "terminal",
+    { "type": "terminalfont", "key": "Term font" },
+    "font",
+    "icons",
+    "cpu",
+    "gpu",
+    "memory",
+    "swap",
+    "disk",
+    { "type": "display", "key": "Display" }
+  ]
+}

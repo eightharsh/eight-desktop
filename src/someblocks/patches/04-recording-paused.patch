@@ -1,0 +1,16 @@
+The recording block also shows "REC paused" while a recording is paused
+(record pause). Written for Eight.
+
+diff --git a/blocks.h b/blocks.h
+index d333030..c5a289a 100644
+--- a/blocks.h
++++ b/blocks.h
+@@ -1,6 +1,6 @@
+ static const Block blocks[] = {
+-    /* Recording: only while record runs (signal 11 from record) */
+-    {"", "p=\"$XDG_RUNTIME_DIR/eight-record/pid\"; [ -f \"$p\" ] && kill -0 \"$(cat \"$p\")\" 2>/dev/null && echo \"● REC\"", 5, 11},
++    /* Recording: while record runs, or paused (signal 11 from record) */
++    {"", "r=\"$XDG_RUNTIME_DIR/eight-record\"; if [ -f \"$r/pid\" ] && kill -0 \"$(cat \"$r/pid\")\" 2>/dev/null; then echo \"● REC\"; elif [ -f \"$r/paused\" ]; then echo \"REC paused\"; fi", 5, 11},
+     /* Microphone: only when muted (signal 12 from volume mic); nothing without one */
+     {"", "wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q MUTED && echo \"Mic off\"", 5, 12},
+     /* Disk: only when / has less than 10% free */

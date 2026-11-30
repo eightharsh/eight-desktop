@@ -1,0 +1,31 @@
+pkgname=eight-dwl
+pkgver=0.9
+pkgrel=27
+pkgdesc="dwl with Eight's changes (src/dwl/patches)"
+arch=('x86_64')
+url='https://codeberg.org/dwl/dwl'
+license=('GPL-3.0-only')
+depends=('glibc' 'libinput' 'libxkbcommon' 'wayland' 'wlroots0.20' 'polkit' 'libxcb' 'xcb-util-wm' 'xorg-xwayland')
+makedepends=('wayland-protocols')
+provides=("dwl=$pkgver")
+conflicts=('dwl')
+
+# The code is this folder, with the changes in patches/ already made. makepkg
+# builds a copy: ./setup runs it with BUILDDIR outside this folder.
+prepare() {
+  case $srcdir/ in "$startdir"/*) echo "Build with ./setup (or BUILDDIR outside $startdir)." >&2; return 1 ;; esac
+  rm -rf "$srcdir/dwl"
+  mkdir -p "$srcdir/dwl"
+  tar -C "$startdir" --exclude=./PKGBUILD --exclude=./patches -cf - . | tar -C "$srcdir/dwl" -xf -
+}
+
+build() {
+  cd dwl
+  # XWayland for X11-only programs such as nsxiv; the flags are upstream's config.mk options.
+  make VERSION="$pkgver" XWAYLAND=-DXWAYLAND XLIBS='xcb xcb-icccm'
+}
+
+package() {
+  cd dwl
+  make VERSION="$pkgver" XWAYLAND=-DXWAYLAND XLIBS='xcb xcb-icccm' PREFIX=/usr DESTDIR="$pkgdir" install
+}

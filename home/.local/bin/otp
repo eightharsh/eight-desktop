@@ -1,0 +1,15 @@
+#!/bin/sh
+# Pick a two-factor (TOTP) account with wmenu and copy its current code for
+# 45 seconds. Accounts are pass entries with an otpauth:// line (otp-add).
+set -eu
+
+store=${PASSWORD_STORE_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/pass}
+[ -d "$store" ] || { notify-send -a Passwords 'No password store' 'Run pass-setup first.'; exit 1; }
+# Entries with a code: the names of files under otp/ (otp-add puts them there).
+entry=$(cd "$store" && find ./otp -name '*.gpg' 2>/dev/null | sed 's|^\./||; s|\.gpg$||' | sort |
+    wmenu -i -l 12 -p 'Two-factor code') || exit 0
+if error=$(pass otp code -c -- "$entry" 2>&1 >/dev/null); then
+    notify-send -a Passwords "Code copied: ${entry#otp/}" 'Cleared in 45 seconds.'
+else
+    notify-send -a Passwords -u critical "No code: ${entry#otp/}" "${error:-pass could not read it.}"
+fi

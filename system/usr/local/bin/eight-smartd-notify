@@ -1,0 +1,11 @@
+#!/bin/sh
+# Called by smartd (-M exec) with SMARTD_* variables; shows the warning as a
+# critical notification in every logged-in user session.
+for runtime in /run/user/*; do
+    uid=${runtime##*/}
+    user=$(id -nu "$uid" 2>/dev/null) || continue
+    [ -S "$runtime/bus" ] || continue
+    runuser -u "$user" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus" \
+        notify-send -u critical -a "Disk health" -- \
+        "${SMARTD_FAILTYPE:-SMART} on ${SMARTD_DEVICESTRING:-a disk}" "${SMARTD_MESSAGE:-}" || true
+done

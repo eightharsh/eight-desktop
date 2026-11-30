@@ -1,0 +1,7 @@
+#!/bin/sh
+# wl-copy, marking what pass copies (passwords, codes) as sensitive, so the
+# clipboard history (cliphist) never stores it. Everything else is unchanged.
+case $(tr '\0' ' ' </proc/$PPID/cmdline 2>/dev/null) in
+    *bin/pass\ *) exec /usr/bin/wl-copy --sensitive "$@" ;;
+esac
+exec /usr/bin/wl-copy "$@"

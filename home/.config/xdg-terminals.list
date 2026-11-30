@@ -1,0 +1,2 @@
+# Terminal for apps that need one (xdg-terminal-exec, used by GLib and gio).
+foot.desktop
