@@ -43,7 +43,7 @@ steps=(
     'System files and services'
     'Your configuration and themes'
     'AUR packages'
-    'Verifying the desktop'
+    'Login and verifying the desktop'
 )
 
 # sudo stays valid through the install, so no step stops to ask again.
@@ -228,14 +228,16 @@ s_config() { stage config; }
 # paru's PKGBUILD was reviewed before the install (review_paru).
 s_aur() { stage aur; }
 
+# The login choices are applied before the checks, so a failed check still
+# leaves the desktop starting as chosen; the checks then report what to fix.
 verify_desktop() {
-    "$repo/installer/verify.sh" "$host" >"$state/verify.txt" 2>&1 || { cat "$state/verify.txt"; return 1; }
     if ((tty1)); then "$repo/installer/enable-tty1-dwl.sh" "$host"; fi
     if ((autologin)); then
         "$repo/installer/tty1-autologin.sh" "$host" on
     else
         "$repo/installer/tty1-autologin.sh" "$host" off
     fi
+    "$repo/installer/verify.sh" "$host" >"$state/verify.txt" 2>&1 || { cat "$state/verify.txt"; return 1; }
 }
 
 # The clone is not needed once the desktop is installed: everything runs from
