@@ -35,7 +35,7 @@ manifest_packages() {
 }
 
 recipe_metadata() {
-    (cd "$repo/src/${1#eight-}"; makepkg --printsrcinfo)
+    (cd "$repo/src/${1#eight-}" && makepkg --printsrcinfo)
 }
 
 recipe_version() {
