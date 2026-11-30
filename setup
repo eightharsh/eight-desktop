@@ -42,7 +42,7 @@ steps=(
     'Local builds: dwl, foot, voidlock and the rest'
     'System files and services'
     'Your configuration and themes'
-    'AUR packages, each reviewed by you'
+    'AUR packages'
     'Verifying the desktop'
 )
 
@@ -174,8 +174,9 @@ summary() {
     missing=$(pacman -T $targets 2>/dev/null | wc -l || true)
     builds=$(sed -n 's/^Build from source: \([^ ]*\).*/\1/p' <<<"$out" | sed 's/^eight-//' | paste -sd ' ' -)
     changes=$(grep -cvE '^(Already|Rebuild |Official package targets|Build from source|Host profile|Verified host|Filesystem|/dev/|Dry run|No database|Install from the AUR|Build paru)' <<<"$out" || true)
-    aur=$(sed -n 's/^Install from the AUR with review: //p' <<<"$out")
-    grep -q '^Build paru' <<<"$out" && aur="paru${aur:+ $aur}"
+    aur=$(sed -n 's/^Install from the AUR: //p' <<<"$out")
+    build_paru=0
+    if grep -q '^Build paru' <<<"$out"; then build_paru=1; aur="paru${aur:+ $aur}"; fi
     screen 'Summary'
     box "$c_muted" \
         "$(row host "$host")" \
@@ -187,6 +188,29 @@ summary() {
     blank
     explain 'Existing files that differ are never overwritten; your own settings in merged files are kept.'
     yes_no 'Install?' true || fail 'Stopped; nothing was changed.'
+}
+
+# paru comes from the AUR, where anyone can publish a build script, so its
+# PKGBUILD is shown here, with the other questions, and the install then runs
+# without stopping. The AUR stage builds this clone as it is.
+review_paru() {
+    local dir=$HOME/.local/src/aur/paru
+    ((build_paru)) || return 0
+    screen 'AUR review'
+    say "${c_muted}Fetching paru's build script...${reset}"
+    mkdir -p -- "${dir%/*}"
+    if [[ -d $dir/.git ]]; then
+        run git -C "$dir" pull --ff-only || fail "Could not update $dir; see $log."
+    else
+        run git clone https://aur.archlinux.org/paru.git "$dir" || fail "Could not fetch paru from the AUR; see $log."
+    fi
+    screen 'AUR review'
+    explain "paru installs the AUR packages, and it is built from the AUR itself, where anyone can publish. Read its build script (PKGBUILD) before it runs: the download must be paru's own GitHub release, with a checksum. Scroll with the arrows; q returns here."
+    yes_no 'Show the PKGBUILD?' true || fail 'Stopped; nothing was changed.'
+    gum pager --soft-wrap <"$dir/PKGBUILD" >/dev/tty || true
+    screen 'AUR review'
+    explain "The script is in $dir/PKGBUILD."
+    yes_no 'Build paru from this script?' true || fail 'Stopped; nothing was changed.'
 }
 
 # ---------------------------------------------------------------- install
@@ -201,23 +225,8 @@ s_build() { stage build; }
 s_system() { stage system; }
 s_config() { stage config; }
 
-# paru shows every PKGBUILD and asks before importing keys, so this stage
-# leaves the checklist for the terminal and comes back.
-# in_progress is read by the terminal-resize trap in installer/lib/ui.sh.
-# shellcheck disable=SC2034
-aur_stage() {
-    in_progress=0
-    current_step=4
-    step_state[4]=running
-    printf '\e[?25h' >/dev/tty
-    screen 'AUR packages'
-    explain 'Packages from the AUR are built from scripts anyone can publish, so paru shows each PKGBUILD: read it, quit the pager with q, then answer paru. Nothing is built you have not seen.'
-    "$repo/installer/install.sh" --host "$host" --stage aur --apply </dev/tty >/dev/tty 2>&1
-    in_progress=1
-    current_step=
-    step_state[4]='done'
-    progress_draw
-}
+# paru's PKGBUILD was reviewed before the install (review_paru).
+s_aur() { stage aur; }
 
 verify_desktop() {
     "$repo/installer/verify.sh" "$host" >"$state/verify.txt" 2>&1 || { cat "$state/verify.txt"; return 1; }
@@ -226,6 +235,29 @@ verify_desktop() {
         "$repo/installer/tty1-autologin.sh" "$host" on
     else
         "$repo/installer/tty1-autologin.sh" "$host" off
+    fi
+}
+
+# The clone is not needed once the desktop is installed: everything runs from
+# the installed copies, what was installed is recorded in ~/.local/state/eight,
+# and the next update starts from a fresh clone. It is kept when it holds work
+# of yours (changed files, or commits not pushed) or is not a plain clone in
+# your home folder.
+clone_url=https://github.com/eightharsh/eight-desktop
+clone_kept=
+remove_clone() {
+    local upstream
+    clone_url=$(git -C "$repo" remote get-url origin 2>/dev/null || echo "$clone_url")
+    if [[ $repo != "$HOME"/?* || ! -d $repo/.git || ! -f $repo/setup ]]; then
+        clone_kept="it is not a clone in your home folder"
+    elif [[ -n $(git -C "$repo" status --porcelain 2>/dev/null) ]]; then
+        clone_kept='it has changed files'
+    elif ! upstream=$(git -C "$repo" rev-parse --abbrev-ref '@{upstream}' 2>/dev/null); then
+        clone_kept='its branch has no upstream to compare with'
+    elif [[ -n $(git -C "$repo" log --oneline "$upstream.." 2>/dev/null) ]]; then
+        clone_kept='it has commits that are not pushed'
+    else
+        cd / && rm -rf -- "$repo"
     fi
 }
 
@@ -247,7 +279,12 @@ done_screen() {
         say "1  Start the desktop: ${c_focus}dwl-session${reset}"
     fi
     say '2  Super+Space runs programs, Super+Enter opens a terminal, Super+/ lists every key.'
-    say "${c_muted}Run ./setup again after pulling changes; it only applies what differs.${reset}"
+    if [[ -z $clone_kept ]]; then
+        say "${c_muted}$repo was removed; nothing needs it now. To update the desktop later:${reset}"
+    else
+        say "${c_muted}$repo was kept: $clone_kept. Remove it when you are done; to update later:${reset}"
+    fi
+    say "${c_muted}git clone $clone_url ~/eight && ~/eight/setup${reset}"
     blank
 }
 
@@ -259,13 +296,15 @@ main() {
     ask_password
     choose_login
     summary
+    review_paru
     progress_start
     task 0 s_packages
     task 1 s_build
     task 2 s_system
     task 3 s_config
-    aur_stage
+    task 4 s_aur
     task 5 verify_desktop
+    remove_clone
     done_screen
 }
 

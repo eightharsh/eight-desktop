@@ -183,10 +183,21 @@ for version in 3 4; do
     fi
 done
 
+# Zsh is the login shell (the system stage); root keeps Bash.
+if [[ $(getent passwd "$(id -un)" | cut -d : -f 7) != */zsh ]]; then
+    printf '%s\n' 'The login shell is not Zsh.' >&2
+    status=1
+fi
+if [[ $(useradd -D | sed -n 's/^SHELL=//p') != /usr/bin/zsh ]]; then
+    printf '%s\n' 'New users would not get Zsh (useradd -D).' >&2
+    status=1
+fi
+
 if ((status)); then exit "$status"; fi
 [[ -x $HOME/.local/bin/dwl-session ]]
 foot --check-config --config="$config_home/foot/foot.ini"
 zsh -n "$zsh_home/.zshrc"
+zsh -n "$zsh_home/.zprofile"
 nvim --headless -i NONE '+lua assert(vim.g.colors_name == "eight")' +qa
 for binary in dwl foot wmenu somebar wl-copy zsh nvim; do
     links=$(ldd "$(command -v "$binary")")

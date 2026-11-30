@@ -185,15 +185,69 @@ configure_console_boot() {
         if ((apply)); then
             { grep -v '^FONT=' "$vconsole" 2>/dev/null || true; printf 'FONT=%s\n' "$font"; } >"$scratch/vconsole.conf"
             sudo install -m 644 -- "$scratch/vconsole.conf" "$vconsole"
-            # The consoles get the font now; the boot image at the next boot.
-            sudo systemctl restart systemd-vconsole-setup.service || true
+            # Not restarted now: that would resize and repaint the console
+            # ./setup is drawing on. The font comes with the next boot.
             rebuild=1
         fi
     fi
     if ((rebuild)); then
-        printf '%s\n' 'Rebuild: boot images (mkinitcpio -P); the console colours show from the next boot'
+        printf '%s\n' 'Rebuild: boot images (mkinitcpio -P); the console colours and font show from the next boot'
         sudo mkinitcpio -P
     fi
+}
+
+# Zsh is the login shell, for this user and for users made later (useradd's
+# default); root keeps Bash, which recovery and the eight-* tools rely on.
+configure_login_shell() {
+    local user current default
+    user=$(id -un)
+    current=$(getent passwd "$user" | cut -d : -f 7)
+    if [[ ${current##*/} == zsh ]]; then
+        printf 'Already configured: login shell %s\n' "$current"
+    else
+        printf 'Update: login shell of %s, %s to /usr/bin/zsh\n' "$user" "$current"
+        if ((apply)); then
+            test -x /usr/bin/zsh || fail 'Install zsh (package stage) before changing the login shell.'
+            sudo usermod -s /usr/bin/zsh -- "$user"
+        fi
+    fi
+    default=$(useradd -D 2>/dev/null | sed -n 's/^SHELL=//p')
+    if [[ $default == /usr/bin/zsh ]]; then
+        printf '%s\n' 'Already configured: new users get Zsh (useradd -D)'
+    else
+        printf 'Update: new users get Zsh instead of %s (useradd -D)\n' "${default:-the default}"
+        if ((apply)); then sudo useradd -D -s /usr/bin/zsh; fi
+    fi
+}
+
+# Bash's files in the home folder, once Zsh is the login shell: stock copies
+# (as /etc/skel has them, or with only Eight's old TTY1 lines added) are
+# removed; anything else, such as the history or your own edits, is moved to
+# $state_home/eight/bash-leftovers, not deleted.
+clean_bash_leftovers() {
+    local file name skel kept=$state_home/eight/bash-leftovers
+    # The line as enable-tty1-dwl.sh once wrote it, unexpanded.
+    # shellcheck disable=SC2016
+    local eight_lines old_line='if [[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/shell/dwl-tty1.sh" ]]; then source "${XDG_CONFIG_HOME:-$HOME/.config}/shell/dwl-tty1.sh"; fi'
+    [[ $(getent passwd "$(id -un)" | cut -d : -f 7) == */zsh ]] || return 0
+    eight_lines=$(printf '\n\n# Eight TTY1 desktop launch\n%s' "$old_line")
+    for file in "$HOME"/.bash_profile "$HOME"/.bash_login "$HOME"/.bashrc "$HOME"/.bash_logout \
+                "$HOME"/.bash_history "$HOME"/.bash_profile.eight-backup.*; do
+        [[ -f $file && ! -L $file ]] || continue
+        name=${file##*/}
+        skel=/etc/skel/${name%%.eight-backup.*}
+        if [[ -f $skel ]] && { cmp -s -- "$skel" "$file" ||
+                               [[ $(<"$file") == "$(<"$skel")$eight_lines" ]]; }; then
+            printf 'Remove (Bash, not used with Zsh): %s\n' "$file"
+            if ((apply)); then rm -f -- "$file"; fi
+        else
+            printf 'Move (Bash, not used with Zsh): %s to %s\n' "$file" "$kept"
+            if ((apply)); then
+                mkdir -p -- "$kept" && chmod 700 -- "$kept"
+                mv --backup=numbered -- "$file" "$kept/$name"
+            fi
+        fi
+    done
 }
 
 deploy_configs() {
@@ -314,6 +368,7 @@ deploy_configs() {
     for browser in librewolf firefox; do
         python3 "$repo/installer/lib/browser.py" apply "$browser" "$scratch/config/generated" "$repo" "${preview[@]}"
     done
+    clean_bash_leftovers
 }
 
 deploy_system() {
@@ -364,6 +419,7 @@ deploy_system() {
         fi
     done < <(cat -- "$system_record" 2>/dev/null)
     configure_console_boot
+    configure_login_shell
     # Each installed browser's own policies with Eight's, merged again here
     # and by a pacman hook after every browser update.
     if ((apply)); then
@@ -394,23 +450,31 @@ deploy_system() {
     done < <(system_masked)
 }
 
-# AUR packages from packages/aur.txt. paru shows every PKGBUILD for review and
-# asks before importing signing keys; nothing is built unreviewed.
+# AUR packages from packages/aur.txt. paru's PKGBUILD is shown before it is
+# built; with --yes the caller (./setup) has already shown it, so it is built
+# as cloned, and paru answers its own questions (signing keys are the ones the
+# PKGBUILDs name).
 install_aur() {
     local -a aur others
     mapfile -t aur < <(awk 'NF && $1 !~ /^#/ {print $1}' "$repo/packages/aur.txt")
+    # Signing keys go to GnuPG's XDG home even in a login that started before
+    # pam_env.conf set GNUPGHOME; otherwise gpg would create ~/.gnupg.
+    export GNUPGHOME=${GNUPGHOME:-$data_home/gnupg}
+    if ((apply)); then mkdir -p -- "$GNUPGHOME" && chmod 700 -- "$GNUPGHOME"; fi
     if command -v paru >/dev/null; then
         printf 'Already installed: %s\n' "$(pacman -Q paru)"
     else
         printf '%s\n' "Build paru from the AUR in $src_home/aur/paru (review its PKGBUILD)"
         if ((apply)); then
             mkdir -p -- "$src_home/aur"
-            if [[ -d $src_home/aur/paru/.git ]]; then
+            if ((${#confirm[@]})) && [[ -d $src_home/aur/paru/.git ]]; then
+                :  # reviewed by the caller as it is now; not updated
+            elif [[ -d $src_home/aur/paru/.git ]]; then
                 git -C "$src_home/aur/paru" pull --ff-only
             else
                 git clone https://aur.archlinux.org/paru.git "$src_home/aur/paru"
             fi
-            ${PAGER:-less} "$src_home/aur/paru/PKGBUILD"
+            if ((${#confirm[@]} == 0)); then ${PAGER:-less} "$src_home/aur/paru/PKGBUILD"; fi
             # Not makepkg -si: makepkg runs pacman through `sudo -k`, which
             # ignores the sudo session and asks for the password again. Its
             # dependencies and the package go through pacman here, as in the
@@ -440,8 +504,8 @@ install_aur() {
         printf '%s\n' 'Already installed: AUR packages'
         return
     fi
-    printf 'Install from the AUR with review: %s\n' "${others[*]}"
-    if ((apply)); then paru -S --needed -- "${others[@]}"; fi
+    printf 'Install from the AUR: %s\n' "${others[*]}"
+    if ((apply)); then paru -S --needed "${confirm[@]}" -- "${others[@]}"; fi
 }
 
 case $stage in

@@ -200,7 +200,7 @@ home_destination() {
     case $1 in
         .config/*) printf '%s\n' "$config_home/${1#.config/}" ;;
         .local/share/*) printf '%s\n' "$data_home/${1#.local/share/}" ;;
-        .zshrc) printf '%s\n' "$zsh_home/.zshrc" ;;
+        .zshrc | .zprofile) printf '%s\n' "$zsh_home/$1" ;;
         *) printf '%s\n' "$HOME/$1" ;;
     esac
 }

@@ -1,0 +1,15 @@
+Eight's blocks.h is part of the code, so git keeps it: upstream ignores it
+as a personal file, and a clone without it built upstream's example bar
+(memory and a 12-hour date) from blocks.def.h. Written for Eight.
+
+diff --git a/.gitignore b/.gitignore
+index a7f1a30..04b7487 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,6 +1,3 @@
+-# Custom blocks file
+-blocks.h
+-
+ # Prerequisites
+ *.d
+ 

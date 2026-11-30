@@ -27,7 +27,7 @@ if [ $# -gt 0 ]; then
     exit
 fi
 if [ -n "$broken" ]; then
-    printf '%s\n' 'Rebuild them from your eight-desktop folder: cd ~/eight && ./setup' \
+    printf '%s\n' 'Rebuild them: git clone https://github.com/eightharsh/eight-desktop ~/eight && ~/eight/setup' \
         '(until then they may not start; the update itself is fine).'
 fi
 exit 0

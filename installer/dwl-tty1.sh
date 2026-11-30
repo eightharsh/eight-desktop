@@ -1,8 +1,4 @@
-# Sourced by the Bash login profile.
-if [[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/shell/profile" ]]; then
-    source "${XDG_CONFIG_HOME:-$HOME/.config}/shell/profile"
-fi
-
+# Sourced by the Zsh login profile (~/.zprofile), after the shared environment.
 if [[ $- == *i* && -t 0 && -t 1 && ${TERM:-} == linux &&
       -z ${SSH_CONNECTION:-}${SSH_CLIENT:-}${SSH_TTY:-}${WAYLAND_DISPLAY:-}${DISPLAY:-} &&
       $(tty) =~ ^/dev/tty[0-9]+$ &&

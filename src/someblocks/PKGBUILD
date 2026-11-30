@@ -1,6 +1,6 @@
 pkgname=eight-someblocks
 pkgver=1.0.1
-pkgrel=6
+pkgrel=7
 pkgdesc='Someblocks with Eight volume, network and clock modules'
 arch=('x86_64')
 url='https://git.sr.ht/~raphi/someblocks'

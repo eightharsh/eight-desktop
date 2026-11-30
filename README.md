@@ -10,7 +10,7 @@ After the first boot of an eight-install system, as your user:
 git clone https://github.com/eightharsh/eight-desktop ~/eight && ~/eight/setup
 ```
 
-`./setup` checks the base, shows what it will change, then installs and verifies everything. The [install guide](docs/install.md) has the details; run `./setup` again after pulling changes.
+`./setup` checks the base, shows what it will change, then installs and verifies everything. The [install guide](docs/install.md) has the details. When it finishes it removes `~/eight`, which nothing needs afterwards (it keeps it if you changed files or have unpushed commits there); to update, run the same command again: it applies only what differs.
 
 ## Where things are
 
@@ -33,7 +33,7 @@ The folders mirror where their files end up, so a file's path in the repository 
 | [`tools/`](tools) | | `patches`: keep `src/` and its patches in step; `update-betterfox.sh`: refresh the pinned Betterfox |
 | [`docs/`](docs) | | The install and recovery guides |
 
-To change a setting, edit its file under `home/` or `system/` (or `theme/theme.toml` for colors and fonts) and run `./setup`.
+To change a setting, edit its file under `home/` or `system/` (or `theme/theme.toml` for colors and fonts), push the change, then run the install command on the machine.
 
 ## Documentation
 

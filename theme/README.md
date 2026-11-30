@@ -8,7 +8,7 @@ For foot 1.28.0, validate the result with `foot --check-config --config=/path/to
 
 The generator also emits GTK 3 and GTK 4 user CSS and settings, plus a Qt 6 palette, qt6ct configuration and a Neovim colorscheme. The GTK and Qt output paths are relative to the user config directory. The dwl session launcher sets qt6ct as the default Qt platform theme for that session. App-specific styles, including libadwaita styles, can override user theme rules.
 
-The generator also emits `shell/tty-colors.sh`. The Bash login hook applies the same 16 ANSI colors to local Linux virtual consoles after sign-in. It skips SSH, graphical terminals, and redirected output. The login prompt itself uses the console's boot palette. [Linux console control sequences](https://man.archlinux.org/man/console_codes.4.en)
+The generator also emits `shell/tty-colors.sh`. The Zsh login hook (`~/.zprofile`) applies the same 16 ANSI colors to local Linux virtual consoles after sign-in. It skips SSH, graphical terminals, and redirected output. The login prompt itself uses the console's boot palette. [Linux console control sequences](https://man.archlinux.org/man/console_codes.4.en)
 
 Dwl, wmenu, somebar and voidlock read their colors and fonts at build time. The generator emits them under `code/` in the output directory; `tools/patches theme` writes them into `src/` (and updates the patch that adds them), then `./setup` rebuilds the programs. Log out and back in to load the new compositor and bar.
 

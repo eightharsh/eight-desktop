@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Start the desktop when you log in on TTY1: installs the hook that ~/.zprofile
+# (from the config stage) sources. Removing the hook turns it off again.
 set -euo pipefail
 
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
@@ -9,63 +11,44 @@ fi
 load_host_profile "$1"
 "$repo/installer/preflight.sh" "$HOST_NAME"
 login_shell=$(getent passwd "$(id -un)" | cut -d: -f7)
-[[ ${login_shell##*/} == bash ]] || {
-    printf '%s\n' 'The TTY1 hook requires a Bash login shell.' >&2
+[[ ${login_shell##*/} == zsh ]] || {
+    printf '%s\n' 'The TTY1 hook needs Zsh as the login shell (the system stage sets it).' >&2
     exit 1
 }
 [[ -x $HOME/.local/bin/dwl-session ]] || {
     printf '%s\n' 'Install the Eight session launcher first.' >&2
     exit 1
 }
-
-profile=$HOME/.bash_profile
-for file in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
-    if [[ -r $file ]]; then
-        profile=$file
-        break
-    fi
-done
-hook=${XDG_CONFIG_HOME:-$HOME/.config}/shell/dwl-tty1.sh
-source_line='if [[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/shell/dwl-tty1.sh" ]]; then source "${XDG_CONFIG_HOME:-$HOME/.config}/shell/dwl-tty1.sh"; fi'
-[[ ! -L $profile && ! -L $hook ]] || {
-    printf '%s\n' 'Refusing to change a symlinked profile or hook.' >&2
+[[ -r $zsh_home/.zprofile ]] || {
+    printf '%s\n' "Install the configuration first: $zsh_home/.zprofile sources the hook." >&2
     exit 1
 }
-# An earlier version of the hook (its first line is the same) is replaced;
-# a different file there is someone else's and is left alone.
-replace_hook=0
-if [[ -e $hook ]] && ! cmp -s "$repo/installer/dwl-tty1.sh" "$hook"; then
-    if [[ $(head -n 1 "$hook") == "$(head -n 1 "$repo/installer/dwl-tty1.sh")" ]]; then
-        replace_hook=1
-    else
-        printf 'Refusing to replace %s: it is not the hook this installer writes.\n' "$hook" >&2
-        exit 1
-    fi
-fi
 
-temp_profile=
-temp_hook=
-trap '[[ -z $temp_profile ]] || rm -f -- "$temp_profile"; [[ -z $temp_hook ]] || rm -f -- "$temp_hook"' EXIT
-if [[ ! -e $profile ]] || ! grep -Fxq "$source_line" "$profile"; then
-    temp_profile=$(mktemp "$HOME/.eight-profile.XXXXXX")
-    if [[ -e $profile ]]; then
-        cp -p -- "$profile" "$temp_profile"
-    fi
-    printf '\n# Eight TTY1 desktop launch\n%s\n' "$source_line" >>"$temp_profile"
-    bash -n "$temp_profile"
+hook=$config_home/shell/dwl-tty1.sh
+[[ ! -L $hook ]] || {
+    printf '%s\n' 'Refusing to change a symlinked hook.' >&2
+    exit 1
+}
+# An earlier version of the hook (its first line is one this installer wrote:
+# the Bash one before Zsh, or the current one) is replaced; a different file
+# there is someone else's and is left alone.
+if [[ -e $hook ]] && cmp -s "$repo/installer/dwl-tty1.sh" "$hook"; then
+    printf 'TTY1 desktop hook already enabled: %s\n' "$hook"
+    exit 0
 fi
-if [[ ! -e $hook ]] || ((replace_hook)); then
-    mkdir -p -- "$(dirname -- "$hook")"
-    temp_hook=$(mktemp "$(dirname -- "$hook")/.eight-hook.XXXXXX")
-    install -m 644 -- "$repo/installer/dwl-tty1.sh" "$temp_hook"
-    if ((replace_hook)); then mv -f -- "$temp_hook" "$hook"; temp_hook=; else ln -- "$temp_hook" "$hook"; fi
+if [[ -e $hook ]]; then
+    case $(head -n 1 "$hook") in
+        '# Sourced by the Bash login profile.' | "$(head -n 1 "$repo/installer/dwl-tty1.sh")") ;;
+        *)
+            printf 'Refusing to replace %s: it is not the hook this installer writes.\n' "$hook" >&2
+            exit 1
+            ;;
+    esac
 fi
-if [[ -n $temp_profile ]]; then
-    if [[ -e $profile ]]; then
-        backup=$(mktemp "$profile.eight-backup.XXXXXX")
-        cp -p -- "$profile" "$backup"
-        printf 'Saved original profile at %s\n' "$backup"
-    fi
-    mv -T -- "$temp_profile" "$profile"
-fi
-printf 'TTY1 desktop hook enabled in %s\n' "$profile"
+mkdir -p -- "${hook%/*}"
+temp_hook=$(mktemp "${hook%/*}/.eight-hook.XXXXXX")
+trap 'rm -f -- "$temp_hook"' EXIT
+install -m 644 -- "$repo/installer/dwl-tty1.sh" "$temp_hook"
+zsh -n "$temp_hook"
+mv -f -- "$temp_hook" "$hook"
+printf 'TTY1 desktop hook enabled: %s (sourced by %s)\n' "$hook" "$zsh_home/.zprofile"
