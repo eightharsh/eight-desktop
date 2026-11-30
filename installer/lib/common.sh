@@ -4,7 +4,8 @@ repo=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 config_home=${XDG_CONFIG_HOME:-$HOME/.config}
 data_home=${XDG_DATA_HOME:-$HOME/.local/share}
 state_home=${XDG_STATE_HOME:-$HOME/.local/state}
-# Locally built packages keep their recipe and patched source here.
+# A copy of each locally built program's source (copy_sources), and the AUR
+# clones (aur/).
 src_home=$HOME/.local/src
 build_home=${XDG_CACHE_HOME:-$HOME/.cache}/eight/build
 zsh_home=${ZDOTDIR:-$HOME}

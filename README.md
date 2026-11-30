@@ -25,7 +25,7 @@ The folders mirror where their files end up, so a file's path in the repository 
 | [`system/`](system) | `/` | Root-owned files: PAM, `pam_env.conf`, smartd |
 | [`theme/`](theme) | generated into `~/.config` and `~/.local/share` | `theme.toml` (colors, fonts), the generator and its templates |
 | [`browser/`](browser) | LibreWolf and Firefox profiles | Pinned Betterfox, and `keep-cookies.txt`: the sites that keep you logged in |
-| [`src/`](src) | `eight-*` packages | The programs' code, with Eight's changes made and recorded in each `patches/`: dwl, foot, wmenu, somebar, voidlock... ([guide](src/README.md)) |
+| [`src/`](src) | `eight-*` packages, with a copy in `~/.local/src` | The programs' code, with Eight's changes made and recorded in each `patches/`: dwl, foot, wmenu, somebar, voidlock... ([guide](src/README.md)) |
 | [`packages/`](packages) | | Package lists, from the official repositories and the AUR |
 | [`hosts/`](hosts) | | Per-machine profiles (graphics, laptop), written by `./setup` and kept out of git ([format](hosts/README.md)) |
 | [`assets/`](assets) | | The default wallpaper, `mount-desert.jpg` (installed for you) |

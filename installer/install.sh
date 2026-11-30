@@ -142,6 +142,45 @@ build_packages() {
         rm -rf -- "$build_dir"
     done
     rmdir -- "$build_home" 2>/dev/null || true
+    copy_sources
+}
+
+# Each program's source as Eight builds it (the patched code, its PKGBUILD
+# and the patches/ record) in ~/.local/src/<name>, to read, or to rebuild
+# without the repository (which ./setup removes when it is done):
+#   cd ~/.local/src/dwl && BUILDDIR=/tmp/eight-build makepkg -si
+# (the PKGBUILDs build outside their own folder).
+# A copy is replaced only while it is still the one Eight made (.eight-source
+# holds its checksum); a folder you made or changed there is left alone.
+tree_checksum() {
+    (cd -- "$1" && find . -name .eight-source -prune -o -type f -print0 | LC_ALL=C sort -z |
+        xargs -0 sha256sum | sha256sum | cut -d ' ' -f 1)
+}
+copy_sources() {
+    local package name dest mark wanted
+    for package in "${local_packages[@]}"; do
+        name=${package#eight-}
+        dest=$src_home/$name
+        mark=$dest/.eight-source
+        wanted=$(tree_checksum "$repo/src/$name")
+        if [[ -L $dest ]] || { [[ -e $dest ]] && ! { [[ -f $mark ]] && [[ $(tree_checksum "$dest") == "$(<"$mark")" ]]; }; }; then
+            printf 'Kept (not the copy Eight made, or changed since): %s\n' "$dest"
+            continue
+        fi
+        if [[ -f $mark && $(<"$mark") == "$wanted" ]]; then
+            printf 'Already copied: source of %s in %s\n' "$package" "$dest"
+            continue
+        fi
+        printf 'Copy: source of %s to %s\n' "$package" "$dest"
+        if ((apply)); then
+            mkdir -p -- "$src_home"
+            rm -rf -- "$dest.eight-new"
+            cp -a -- "$repo/src/$name" "$dest.eight-new"
+            printf '%s\n' "$wanted" >"$dest.eight-new/.eight-source"
+            rm -rf -- "$dest"
+            mv -T -- "$dest.eight-new" "$dest"
+        fi
+    done
 }
 
 # One checksum for a program's code and PKGBUILD (src/<name>, without its
