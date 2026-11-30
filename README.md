@@ -115,6 +115,19 @@ Super+N dismisses notifications and Super+Shift+N brings back the last one.
 Super+Ctrl+N opens a new window of the focused app: another terminal, browser
 window or file manager (`new-window`).
 
+### Music
+
+Put music in `~/Music`; mpd (the music server, started with your session)
+finds it by itself. Super+Ctrl+M opens rmpc, the player, or comes back to it.
+It lists songs by artist and title only, with the cover beside the queue.
+Tabs: 1 Queue, 2 Artists, 3 Folders, 4 Search. `P` plays the selected folder,
+artist or song now (it replaces the queue), Enter plays, `a` adds to the
+queue, `p` pauses, `<` and `>` skip, `,` and `.` change the volume, `?` shows
+every key.
+
+Super+Ctrl+Shift+M opens the mini player instead: only the album cover, in a
+small floating window, with the same keys for pause, skip and volume.
+
 ### Pick a colour, calculate, look up a key
 
 - `colorpick` (Super+Shift+C): click anywhere; the pixel's colour is copied as `#rrggbb`.

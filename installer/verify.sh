@@ -183,6 +183,12 @@ for version in 3 4; do
     fi
 done
 
+# The music server for rmpc, started with the session.
+if ! systemctl --user is-enabled --quiet mpd.service 2>/dev/null; then
+    printf '%s\n' 'mpd.service (user) is not enabled; rmpc has nothing to play through.' >&2
+    status=1
+fi
+
 # Zsh is the login shell (the system stage); root keeps Bash.
 if [[ $(getent passwd "$(id -un)" | cut -d : -f 7) != */zsh ]]; then
     printf '%s\n' 'The login shell is not Zsh.' >&2

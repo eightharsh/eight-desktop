@@ -8,6 +8,8 @@ shortcuts=$(cat <<'EOF'
 Super+Space            Run a program	wmenu-run -i
 Super+Enter            Terminal (foot)	foot
 Super+Ctrl+N           New window of the focused app
+Super+Ctrl+M           Music (rmpc), or back to it if open	foot --app-id=rmpc --title=Music rmpc
+Super+Ctrl+Shift+M     Mini player: only the album cover	music-cover
 Super+B                Browser (LibreWolf)	gtk-launch librewolf
 Super+Shift+B          Browser (Helium)	helium-browser
 Super+E                Files (PCManFM)	pcmanfm

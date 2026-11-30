@@ -357,6 +357,7 @@ static void setsel(struct wl_listener *listener, void *data);
 static void setup(void);
 static void spawn(const Arg *arg);
 static void spawnfocused(const Arg *arg);
+static void focusorspawn(const Arg *arg);
 static void startdrag(struct wl_listener *listener, void *data);
 static void tag(const Arg *arg);
 static void tagmon(const Arg *arg);
@@ -2989,6 +2990,32 @@ spawnfocused(const Arg *arg)
 		execlp(((char **)arg->v)[0], ((char **)arg->v)[0], appid, (char *)NULL);
 		die("dwl: execlp %s failed:", ((char **)arg->v)[0]);
 	}
+}
+
+/* Focuses the window whose app id is arg->v[0], showing its monitor and tag
+ * first; when there is none, runs the command in arg->v[1] onwards. One key
+ * opens an app, or comes back to it. */
+void
+focusorspawn(const Arg *arg)
+{
+	const char **v = (const char **)arg->v;
+	Client *c;
+	Arg a;
+
+	wl_list_for_each(c, &clients, link) {
+		if (strcmp(client_get_appid(c), v[0]) != 0)
+			continue;
+		if (c->mon)
+			selmon = c->mon;
+		if (!VISIBLEON(c, c->mon)) {
+			a.ui = c->tags;
+			view(&a);
+		}
+		focusclient(c, 1);
+		return;
+	}
+	a.v = v + 1;
+	spawn(&a);
 }
 
 void

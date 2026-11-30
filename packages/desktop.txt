@@ -38,6 +38,9 @@ eight-someblocks
 # Desktop applications
 pcmanfm
 mpv
+# Music: mpd plays ~/Music, rmpc is the player (Super+Ctrl+M)
+mpd
+rmpc
 
 # Qt Widgets style (Kvantum KvGnomeDark, through qt6ct)
 kvantum

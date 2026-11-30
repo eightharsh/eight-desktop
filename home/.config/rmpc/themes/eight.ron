@@ -1,0 +1,169 @@
+// Eight theme for rmpc. Colours are the terminal's palette, so rmpc follows
+// foot's Eight theme: black canvas, cyan focus, gray secondary, dark_gray
+// muted, white text. No boxes: the song on top, a thin progress line, the
+// tabs, the list, and one line of key hints at the bottom, all one column in
+// from the window's edge.
+#![enable(implicit_some)]
+#![enable(unwrap_newtypes)]
+#![enable(unwrap_variant_newtypes)]
+(
+    // Songs without a cover show a blank square in foot's background colour
+    // (#171b20) instead of rmpc's own picture.
+    default_album_art_path: "~/.config/rmpc/no-cover.png",
+    format_tag_separator: ", ",
+    // Artists and Folders: the list on the left, what the selected item holds
+    // on the right (no column for the level above).
+    browser_column_widths: [0, 45, 55],
+    background_color: None,
+    text_color: "white",
+    header_background_color: None,
+    modal_background_color: "black",
+    modal_backdrop: true,
+    preview_label_style: (fg: "dark_gray"),
+    preview_metadata_group_style: (fg: "gray", modifiers: "Bold"),
+    highlighted_item_style: (fg: "cyan", modifiers: "Bold"),
+    current_item_style: (fg: "black", bg: "cyan", modifiers: "Bold"),
+    borders_style: (fg: "dark_gray"),
+    highlight_border_style: (fg: "cyan"),
+    symbols: (
+        song: " ",
+        dir: "▸",
+        playlist: "≡",
+        marker: "•",
+        ellipsis: "…",
+        song_style: (fg: "dark_gray"),
+        dir_style: (fg: "dark_gray"),
+        playlist_style: (fg: "dark_gray"),
+    ),
+    level_styles: (
+        info: (fg: "cyan", bg: "black"),
+        warn: (fg: "yellow", bg: "black"),
+        error: (fg: "red", bg: "black"),
+        debug: (fg: "dark_gray", bg: "black"),
+        trace: (fg: "dark_gray", bg: "black"),
+    ),
+    // Played: a thicker cyan line; still to play: a thin muted one.
+    progress_bar: (
+        symbols: ["", "━", "━", "─", ""],
+        track_style: (fg: "dark_gray"),
+        elapsed_style: (fg: "cyan"),
+        thumb_style: (fg: "cyan"),
+        use_track_when_empty: true,
+    ),
+    // No scrollbar: it drew a line down the list even when it was short.
+    scrollbar: None,
+    // The background is the terminal's own (reset): without one rmpc keeps
+    // its default blue box.
+    tab_bar: (
+        active_style: (fg: "cyan", bg: "reset", modifiers: "Bold"),
+        inactive_style: (fg: "dark_gray", bg: "reset"),
+    ),
+    lyrics: (
+        timestamp: false
+    ),
+    // Folders and artists list songs the same way: artist, then title.
+    browser_song_format: [
+        (
+            kind: Group([
+                (kind: Property(Artist), style: (fg: "gray")),
+                (kind: Text("  ")),
+                (kind: Property(Title)),
+            ]),
+            default: (kind: Property(Filename))
+        ),
+    ],
+    // The queue: artist and title, nothing else.
+    song_table_format: [
+        (
+            prop: (kind: Property(Artist), style: (fg: "gray"),
+                default: (kind: Text("Unknown"), style: (fg: "dark_gray"))
+            ),
+            label_prop: (kind: Text("Artist"), style: (fg: "dark_gray")),
+            width: "35%",
+        ),
+        (
+            prop: (kind: Property(Title),
+                default: (kind: Property(Filename))
+            ),
+            label_prop: (kind: Text("Title"), style: (fg: "dark_gray")),
+            width: "65%",
+        ),
+    ],
+    layout: Split(
+        direction: Horizontal,
+        panes: [
+            (size: "1", pane: Pane(Empty())),
+            (
+                size: "100%",
+                pane: Split(
+                    direction: Vertical,
+                    panes: [
+                        (size: "1", pane: Pane(Empty())),
+                        (size: "1", pane: Component("now_title")),
+                        (size: "1", pane: Component("now_artist")),
+                        (size: "1", pane: Pane(Empty())),
+                        (size: "1", pane: Pane(ProgressBar)),
+                        (size: "1", pane: Pane(Empty())),
+                        (size: "1", pane: Pane(Tabs)),
+                        (size: "1", pane: Pane(Empty())),
+                        (size: "100%", pane: Pane(TabContent)),
+                        (size: "1", pane: Pane(Empty())),
+                        (size: "1", pane: Component("hints")),
+                    ],
+                ),
+            ),
+            (size: "1", pane: Pane(Empty())),
+        ],
+    ),
+    components: {
+        // The keys most used, muted; ? lists the rest.
+        "hints": Pane(Property(
+            content: [
+                (kind: Text("enter play · P play now · a add · p pause · < > skip · , . volume · / search · ? keys"), style: (fg: "dark_gray")),
+            ], align: Left
+        )),
+        // The song playing, in white; the time on the right, muted.
+        "now_title": Split(
+            direction: Horizontal,
+            panes: [
+                (size: "100%", pane: Pane(Property(
+                    content: [
+                        (kind: Property(Song(Title)), style: (fg: "white", modifiers: "Bold"),
+                            default: (kind: Text("Nothing playing"), style: (fg: "dark_gray"))),
+                    ], align: Left, scroll_speed: 1
+                ))),
+                (size: "16", pane: Pane(Property(
+                    content: [
+                        (kind: Property(Status(Elapsed)), style: (fg: "dark_gray")),
+                        (kind: Text(" / "), style: (fg: "dark_gray")),
+                        (kind: Property(Status(Duration)), style: (fg: "dark_gray")),
+                    ], align: Right
+                ))),
+            ],
+        ),
+        // The artist in grey; on the right, the modes that are on (only
+        // then: they change what plays next), the play state and the volume.
+        "now_artist": Split(
+            direction: Horizontal,
+            panes: [
+                (size: "100%", pane: Pane(Property(
+                    content: [
+                        (kind: Property(Song(Artist)), style: (fg: "gray"), default: (kind: Text(""))),
+                    ], align: Left, scroll_speed: 1
+                ))),
+                (size: "48", pane: Pane(Property(
+                    content: [
+                        (kind: Property(Status(RepeatV2(on_label: "repeat  ", off_label: "", on_style: (fg: "dark_gray"), off_style: (fg: "dark_gray"))))),
+                        (kind: Property(Status(RandomV2(on_label: "random  ", off_label: "", on_style: (fg: "dark_gray"), off_style: (fg: "dark_gray"))))),
+                        (kind: Property(Status(SingleV2(on_label: "single  ", off_label: "", oneshot_label: "single once  ", on_style: (fg: "dark_gray"), off_style: (fg: "dark_gray"), oneshot_style: (fg: "dark_gray"))))),
+                        (kind: Property(Status(ConsumeV2(on_label: "consume  ", off_label: "", oneshot_label: "consume once  ", on_style: (fg: "dark_gray"), off_style: (fg: "dark_gray"), oneshot_style: (fg: "dark_gray"))))),
+                        (kind: Property(Status(StateV2())), style: (fg: "cyan")),
+                        (kind: Text("  vol "), style: (fg: "dark_gray")),
+                        (kind: Property(Status(Volume)), style: (fg: "dark_gray")),
+                        (kind: Text("%"), style: (fg: "dark_gray")),
+                    ], align: Right
+                ))),
+            ],
+        ),
+    },
+)

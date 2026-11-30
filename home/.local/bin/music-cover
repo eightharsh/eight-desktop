@@ -1,0 +1,12 @@
+#!/bin/sh
+# The mini player (Super+Ctrl+Shift+M): only the album cover, in a small
+# window that floats, centred (dwl's rule for the app id rmpc-cover).
+# Same mpd as the full player; p pauses, < > skip, , . volume, q closes it.
+#
+# The size is in whole cells of foot's font (9 x 23 px). rmpc leaves the
+# last column and row free, so 47 x 19 cells (423 x 437 px) give the cover
+# 46 x 18 cells: 414 x 414 px, a true square. The background is transparent,
+# so that free edge shows the wallpaper rather than a strip.
+exec foot --app-id=rmpc-cover --title=Cover --window-size-pixels=423x437 \
+    -o colors-dark.alpha=0.0 \
+    rmpc --config "${XDG_CONFIG_HOME:-$HOME/.config}/rmpc/mini.ron"

@@ -1,0 +1,22 @@
+// The mini player's settings (Super+Ctrl+Shift+M, ~/.local/bin/music-cover):
+// the same mpd, the cover-only theme (themes/cover.ron), and rmpc's default
+// keys: p pauses, < > skip, , . volume, q closes it (the music goes on).
+// Its one tab holds no cover, since the layout shows it.
+#![enable(implicit_some)]
+#![enable(unwrap_newtypes)]
+#![enable(unwrap_variant_newtypes)]
+(
+    address: "127.0.0.1:6600",
+    theme: "cover",
+    enable_mouse: false,
+    album_art: (
+        method: Sixel,
+        max_size_px: (width: 600, height: 600),
+        disabled_protocols: ["http://", "https://"],
+        vertical_align: Center,
+        horizontal_align: Center,
+    ),
+    tabs: [
+        (name: "Queue", pane: Pane(Queue)),
+    ],
+)

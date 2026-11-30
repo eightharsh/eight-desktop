@@ -407,7 +407,28 @@ deploy_configs() {
     for browser in librewolf firefox; do
         python3 "$repo/installer/lib/browser.py" apply "$browser" "$scratch/config/generated" "$repo" "${preview[@]}"
     done
+    configure_music
     clean_bash_leftovers
+}
+
+# Music: ~/Music for the songs, mpd's folder in ~/.local/state, and mpd's own
+# user service, which starts with your session (rmpc connects to it).
+configure_music() {
+    local dir
+    for dir in "$HOME/Music" "$state_home/mpd/playlists"; do
+        if [[ -d $dir ]]; then
+            printf 'Already created: %s\n' "$dir"
+        else
+            printf 'Create: %s\n' "$dir"
+            if ((apply)); then mkdir -p -- "$dir"; fi
+        fi
+    done
+    if systemctl --user is-enabled --quiet mpd.service 2>/dev/null; then
+        printf '%s\n' 'Already enabled: mpd.service (user)'
+    else
+        printf '%s\n' 'Enable: mpd.service (user)'
+        if ((apply)); then systemctl --user enable --now mpd.service; fi
+    fi
 }
 
 deploy_system() {

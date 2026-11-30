@@ -1,0 +1,21 @@
+// The mini player's theme (Super+Ctrl+Shift+M, with ../mini.ron): only the
+// cover, in a small floating window.
+#![enable(implicit_some)]
+#![enable(unwrap_newtypes)]
+#![enable(unwrap_variant_newtypes)]
+(
+    // No cover: a blank square in foot's background colour, as in eight.ron.
+    default_album_art_path: "~/.config/rmpc/no-cover.png",
+    background_color: None,
+    text_color: "white",
+    modal_background_color: "black",
+    // Only the cover. rmpc needs one TabContent pane in every layout; here it
+    // is zero rows tall, so nothing of it shows.
+    layout: Split(
+        direction: Vertical,
+        panes: [
+            (size: "100%", pane: Pane(AlbumArt)),
+            (size: "0", pane: Pane(TabContent)),
+        ],
+    ),
+)
